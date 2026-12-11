@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Rectangle sketches carry driving dimensions: width and height as `LENGTH`
+  sketch constraints plus horizontal/vertical/perpendicular/parallel/coincident
+  relations, so the profile stays a rectangle when a dimension is edited.
+  Verified live: changing the width dimension from 70 mm to 90 mm moved the
+  sketch geometry to 0.09 m. `width_variable` / `height_variable` drive a side
+  from the Part Studio variable table; `undimensioned: true` keeps the old bare
+  geometry. Circles are deliberately left undimensioned (a radius constraint
+  over-defines the single-curve representation).
+
 - `ONSHAPE_LENGTH_UNIT` (`mm` | `in`) makes the whole server work in one length
   unit at its boundary. `mm` is the default in this fork; `in` restores the
   upstream numbers. Length inputs, feature expressions (`"25 mm"`), sketch

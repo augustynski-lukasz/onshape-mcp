@@ -5,6 +5,7 @@
  * fully specified by coordinates, which is what a program wants. */
 
 import { type Feature, parsePoint2, planeId, pQuery, toMeters } from "./params.js";
+import { unitWord } from "../units.js";
 
 export type Point2 = [number, number];
 
@@ -83,6 +84,123 @@ export function arcEntity(
   };
 }
 
+/** A driving dimension. Onshape carries dimensions in a sketch's `constraints`
+ *  list as BTMSketchConstraint-2 entries, with the value in an `expression`
+ *  ("60 mm", "#wall") so it stays parametric. */
+export function pDimension(opts: {
+  id: string;
+  constraintType: "LENGTH" | "DIAMETER" | "RADIUS";
+  target: string;
+  expression: string;
+  parameterId?: string;
+}): Feature {
+  return {
+    btType: "BTMSketchConstraint-2",
+    constraintType: opts.constraintType,
+    entityId: opts.id,
+    parameters: [
+      { btType: "BTMParameterString-149", value: opts.target, parameterId: "localFirst" },
+      { btType: "BTMParameterEnum-145", value: "MINIMUM", enumName: "DimensionDirection", parameterId: "direction" },
+      {
+        btType: "BTMParameterQuantity-147",
+        expression: opts.expression,
+        parameterId: opts.parameterId ?? "length",
+        isInteger: false,
+      },
+      { btType: "BTMParameterEnum-145", value: "ALIGNED", enumName: "DimensionAlignment", parameterId: "alignment" },
+    ],
+  };
+}
+
+/** Width and height as driving dimensions on a rectangle's first two edges.
+ *  `variable` names replace the literal so the sketch is driven by the Part
+ *  Studio variable table instead of a number. */
+export function rectangleDimensions(
+  prefix: string,
+  corner1: Point2,
+  corner2: Point2,
+  opts: { widthVariable?: string; heightVariable?: string; skip?: boolean } = {},
+): Feature[] {
+  if (opts.skip) return [];
+  const width = Math.abs(corner2[0] - corner1[0]);
+  const height = Math.abs(corner2[1] - corner1[1]);
+  const dims: Feature[] = [];
+  if (width > 0) {
+    dims.push(
+      pDimension({
+        id: `${prefix}.width`,
+        constraintType: "LENGTH",
+        target: `${prefix}.0`,
+        expression: opts.widthVariable ? `#${opts.widthVariable}` : `${width} ${unitWord()}`,
+      }),
+    );
+  }
+  if (height > 0) {
+    dims.push(
+      pDimension({
+        id: `${prefix}.height`,
+        constraintType: "LENGTH",
+        target: `${prefix}.1`,
+        expression: opts.heightVariable ? `#${opts.heightVariable}` : `${height} ${unitWord()}`,
+      }),
+    );
+  }
+  return dims;
+}
+
+/** Two-entity geometric constraint, the shape Onshape stores for
+ *  perpendicular/parallel/coincident relations between sketch entities. */
+export function pPairConstraint(opts: {
+  id: string;
+  constraintType: "PERPENDICULAR" | "PARALLEL" | "COINCIDENT";
+  first: string;
+  second: string;
+}): Feature {
+  return {
+    btType: "BTMSketchConstraint-2",
+    constraintType: opts.constraintType,
+    entityId: opts.id,
+    parameters: [
+      { btType: "BTMParameterString-149", value: opts.first, parameterId: "localFirst" },
+      { btType: "BTMParameterString-149", value: opts.second, parameterId: "localSecond" },
+    ],
+  };
+}
+
+/** One-entity constraint (horizontal/vertical), which is what keeps a
+ *  dimensioned rectangle square as it is edited. */
+export function pSingleConstraint(opts: {
+  id: string;
+  constraintType: "HORIZONTAL" | "VERTICAL";
+  target: string;
+}): Feature {
+  return {
+    btType: "BTMSketchConstraint-2",
+    constraintType: opts.constraintType,
+    entityId: opts.id,
+    parameters: [{ btType: "BTMParameterString-149", value: opts.target, parameterId: "localFirst" }],
+  };
+}
+
+/** The relations a rectangle needs: horizontal bottom, vertical right,
+ *  coincident corners, perpendicular and parallel opposite edges. Without them
+ *  a width/height dimension leaves the four lines free to drift apart. */
+export function rectangleConstraints(prefix: string, opts: { skip?: boolean } = {}): Feature[] {
+  if (opts.skip) return [];
+  const [bottom, right, top, left] = [`${prefix}.0`, `${prefix}.1`, `${prefix}.2`, `${prefix}.3`];
+  return [
+    pSingleConstraint({ id: `${prefix}.horizontal`, constraintType: "HORIZONTAL", target: bottom }),
+    pSingleConstraint({ id: `${prefix}.vertical`, constraintType: "VERTICAL", target: right }),
+    pPairConstraint({ id: `${prefix}.perpendicular`, constraintType: "PERPENDICULAR", first: bottom, second: right }),
+    pPairConstraint({ id: `${prefix}.parallel.1`, constraintType: "PARALLEL", first: bottom, second: top }),
+    pPairConstraint({ id: `${prefix}.parallel.2`, constraintType: "PARALLEL", first: left, second: right }),
+    pPairConstraint({ id: `${prefix}.corner0`, constraintType: "COINCIDENT", first: `${bottom}.start`, second: `${left}.end` }),
+    pPairConstraint({ id: `${prefix}.corner1`, constraintType: "COINCIDENT", first: `${bottom}.end`, second: `${right}.start` }),
+    pPairConstraint({ id: `${prefix}.corner2`, constraintType: "COINCIDENT", first: `${top}.start`, second: `${right}.end` }),
+    pPairConstraint({ id: `${prefix}.corner3`, constraintType: "COINCIDENT", first: `${top}.end`, second: `${left}.start` }),
+  ];
+}
+
 export function rectangleEntities(prefix: string, corner1: Point2, corner2: Point2): Feature[] {
   const [x1, y1] = corner1;
   const [x2, y2] = corner2;
@@ -117,6 +235,7 @@ export function sketchFeature(input: {
   plane: string;
   entities: Feature[];
   planeFeatureId?: string;
+  constraints?: Feature[];
 }): Feature {
   if (!input.entities.length) throw new Error("A sketch needs at least one entity.");
   return {
@@ -127,7 +246,7 @@ export function sketchFeature(input: {
       suppressed: false,
       parameters: [sketchPlaneParameter(input.plane, input.planeFeatureId)],
       entities: input.entities,
-      constraints: [],
+      constraints: input.constraints ?? [],
     },
   };
 }
@@ -138,8 +257,24 @@ export function buildRectangleSketch(input: {
   corner1: Point2;
   corner2: Point2;
   planeFeatureId?: string;
+  /** Drive the width/height from Part Studio variables instead of the literal. */
+  widthVariable?: string;
+  heightVariable?: string;
+  /** Leave the sketch undimensioned (upstream behaviour). */
+  undimensioned?: boolean;
 }): Feature {
-  return sketchFeature({ ...input, entities: rectangleEntities("rect", input.corner1, input.corner2) });
+  return sketchFeature({
+    ...input,
+    entities: rectangleEntities("rect", input.corner1, input.corner2),
+    constraints: [
+      ...rectangleConstraints("rect", { skip: input.undimensioned }),
+      ...rectangleDimensions("rect", input.corner1, input.corner2, {
+        widthVariable: input.widthVariable,
+        heightVariable: input.heightVariable,
+        skip: input.undimensioned,
+      }),
+    ],
+  });
 }
 
 export function buildCircleSketch(input: {
@@ -149,6 +284,10 @@ export function buildCircleSketch(input: {
   radius: number;
   planeFeatureId?: string;
 }): Feature {
+  // No RADIUS dimension here on purpose: a circle in this representation carries
+  // its radius inside the curve geometry, so a radius constraint on top lands
+  // OVERDEFINED (verified against a live Part Studio — featureStatus WARNING).
+  // Drive circle size through a Part Studio variable or a feature update instead.
   return sketchFeature({ ...input, entities: [circleEntity("circle.1", input.center, input.radius)] });
 }
 

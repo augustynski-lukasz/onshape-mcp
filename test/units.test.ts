@@ -92,6 +92,24 @@ test("feature expressions carry the active unit", () => {
   });
 });
 
+test("rectangle dimensions carry the active unit", () => {
+  withUnit("mm", () => {
+    const sketch = buildRectangleSketch({ name: "R", plane: "Front", corner1: [0, 0], corner2: [100, 50] }) as any;
+    const dims = (sketch.feature.constraints as Array<Record<string, any>>).filter((c) => c.constraintType === "LENGTH");
+    const expressions = dims.map(
+      (dimension) =>
+        (dimension.parameters as Array<Record<string, any>>).find((p) => p.parameterId === "length")?.expression,
+    );
+    assert.deepEqual(expressions, ["100 mm", "50 mm"]);
+  });
+  withUnit("in", () => {
+    const sketch = buildRectangleSketch({ name: "R", plane: "Front", corner1: [0, 0], corner2: [2, 1] }) as any;
+    const dims = (sketch.feature.constraints as Array<Record<string, any>>).filter((c) => c.constraintType === "LENGTH");
+    const first = (dims[0].parameters as Array<Record<string, any>>).find((p) => p.parameterId === "length");
+    assert.equal(first?.expression, "2 in");
+  });
+});
+
 test("sketch geometry is converted to metres from millimetres", () => {
   withUnit("mm", () => {
     const sketch = buildRectangleSketch({ name: "R", plane: "Front", corner1: [0, 0], corner2: [100, 50] }) as any;

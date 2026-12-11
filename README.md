@@ -105,6 +105,14 @@ or `{"ok": false, "error": …, "detail": …}`.
 
 Worth knowing:
 
+- **Sketches come dimensioned.** A rectangle sketch is posted with its width and
+  height as driving dimensions plus the relations that keep it a rectangle
+  (horizontal, vertical, perpendicular, parallel, coincident), so editing a
+  dimension moves the geometry instead of leaving lines free — `width_variable`
+  / `height_variable` drive a side from the variable table, `undimensioned: true`
+  gives the bare upstream geometry. Circles stay undimensioned on purpose: a
+  circle here carries its radius in the curve geometry, so a radius constraint on
+  top lands OVERDEFINED (verified against a live Part Studio).
 - **Units are millimetres and degrees** throughout in this fork
   (`ONSHAPE_LENGTH_UNIT=mm`, the default; set `in` for the upstream inch
   behaviour). STL exports stay millimetres by default because that is what

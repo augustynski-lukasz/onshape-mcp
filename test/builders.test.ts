@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane } from "../src/builders/features.js";
-import { buildRectangleSketch, buildSketchFromEntities } from "../src/builders/sketch.js";
+import { buildCircleSketch, buildRectangleSketch, buildSketchFromEntities } from "../src/builders/sketch.js";
 import {
   buildAssemblyMate,
   buildMateRelation,
@@ -79,6 +79,60 @@ test("construction is honoured on every free-form entity that takes it", () => {
     sketch.feature.entities.map((entity: any) => entity.isConstruction),
     [true, false, true, true],
   );
+});
+
+test("a rectangle sketch comes dimensioned with driving width and height", () => {
+  const sketch = buildRectangleSketch({ name: "S", plane: "Top", corner1: [0, 0], corner2: [2, 1] }) as any;
+  const constraints = sketch.feature.constraints as Array<Record<string, any>>;
+  const types = constraints.map((c) => c.constraintType);
+  // Relations first, then the two dimensions.
+  assert.deepEqual(types, [
+    "HORIZONTAL",
+    "VERTICAL",
+    "PERPENDICULAR",
+    "PARALLEL",
+    "PARALLEL",
+    "COINCIDENT",
+    "COINCIDENT",
+    "COINCIDENT",
+    "COINCIDENT",
+    "LENGTH",
+    "LENGTH",
+  ]);
+  const length = (id: string) => constraints.find((c) => c.entityId === id)!;
+  const width = length("rect.width");
+  const height = length("rect.height");
+  const expression = (dimension: Record<string, any>) =>
+    (dimension.parameters as Array<Record<string, any>>).find((p) => p.parameterId === "length")?.expression;
+  assert.equal(expression(width), "2 in");
+  assert.equal(expression(height), "1 in");
+  const target = (dimension: Record<string, any>) =>
+    (dimension.parameters as Array<Record<string, any>>).find((p) => p.parameterId === "localFirst")?.value;
+  assert.equal(target(width), "rect.0");
+  assert.equal(target(height), "rect.1");
+});
+
+test("rectangle dimensions can be driven by variables, or skipped", () => {
+  const driven = buildRectangleSketch({
+    name: "S",
+    plane: "Top",
+    corner1: [0, 0],
+    corner2: [2, 1],
+    widthVariable: "w",
+    heightVariable: "h",
+  }) as any;
+  const dims = (driven.feature.constraints as Array<Record<string, any>>).filter((c) => c.constraintType === "LENGTH");
+  const expression = (dimension: Record<string, any>) =>
+    (dimension.parameters as Array<Record<string, any>>).find((p) => p.parameterId === "length")?.expression;
+  assert.deepEqual(dims.map(expression), ["#w", "#h"]);
+
+  const bare = buildRectangleSketch({ name: "S", plane: "Top", corner1: [0, 0], corner2: [2, 1], undimensioned: true }) as any;
+  assert.deepEqual(bare.feature.constraints, []);
+});
+
+test("a circle sketch stays undimensioned, because a radius constraint over-defines it", () => {
+  const sketch = buildCircleSketch({ name: "C", plane: "Front", center: [0, 0], radius: 0.5 }) as any;
+  assert.deepEqual(sketch.feature.constraints, []);
 });
 
 test("extrude carries the sketch region, operation and depth expression", () => {

@@ -28,12 +28,28 @@ export const sketchTools: ToolDef[] = [
   {
     name: "onshape_sketch_rectangle",
     title: "Sketch a rectangle",
-    description: `Add a sketch holding one closed rectangle, ready to extrude. Corners are opposite, in ${unitName()}.`, 
+    description:
+      `Add a sketch holding one closed rectangle, ready to extrude. Corners are opposite, in ${unitName()}. ` +
+      "The rectangle comes dimensioned: its width and height are driving dimensions and the edges are related " +
+      "(horizontal, vertical, perpendicular, parallel, coincident), so the profile stays a rectangle when a " +
+      "dimension is edited. Pass width_variable/height_variable to drive a side from the Part Studio variable table.",
     inputSchema: {
       ...sketchBase,
       name: nameShape("Sketch"),
       corner1: point2Shape("First corner."),
       corner2: point2Shape("Opposite corner."),
+      width_variable: z
+        .string()
+        .optional()
+        .describe("Part Studio variable that drives the width instead of the numeric dimension."),
+      height_variable: z
+        .string()
+        .optional()
+        .describe("Part Studio variable that drives the height instead of the numeric dimension."),
+      undimensioned: z
+        .boolean()
+        .optional()
+        .describe("Leave the rectangle with bare geometry and no dimensions or relations (upstream behaviour)."),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>
@@ -43,6 +59,9 @@ export const sketchTools: ToolDef[] = [
           planeFeatureId: args.plane_feature,
           corner1: parsePoint2(args.corner1),
           corner2: parsePoint2(args.corner2),
+          widthVariable: args.width_variable,
+          heightVariable: args.height_variable,
+          undimensioned: args.undimensioned,
         }),
       ),
   },
