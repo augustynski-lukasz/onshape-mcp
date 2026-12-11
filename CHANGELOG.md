@@ -14,8 +14,12 @@ All notable changes to this project are documented here. The format follows
   Verified live: changing the width dimension from 70 mm to 90 mm moved the
   sketch geometry to 0.09 m. `width_variable` / `height_variable` drive a side
   from the Part Studio variable table; `undimensioned: true` keeps the old bare
-  geometry. Circles are deliberately left undimensioned (a radius constraint
-  over-defines the single-curve representation).
+  geometry.
+- Circle sketches carry a driving **diameter** dimension (`diameter_variable`
+  drives it from the variable table, `undimensioned: true` skips it). It has to
+  be DIAMETER: a RADIUS constraint on this single-curve circle comes back
+  OVERDEFINED / featureStatus WARNING, while DIAMETER is OK / UNDERDEFINED and
+  accepted with a literal ("30 mm") or a variable ("#d").
 
 - `ONSHAPE_LENGTH_UNIT` (`mm` | `in`) makes the whole server work in one length
   unit at its boundary. `mm` is the default in this fork; `in` restores the

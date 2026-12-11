@@ -112,6 +112,40 @@ export function pDimension(opts: {
   };
 }
 
+/** A driving diameter on a circle entity.
+ *
+ *  It must be DIAMETER, not RADIUS: measured against a live Part Studio, a RADIUS
+ *  constraint on this single-curve circle comes back OVERDEFINED with
+ *  featureStatus WARNING ("some dimension expressions could not be evaluated"),
+ *  while DIAMETER lands OK/UNDERDEFINED. The label parameters place the
+ *  dimension text and are what Onshape itself writes. */
+export function circleDiameterDimension(
+  target: string,
+  radius: number,
+  opts: { variable?: string; skip?: boolean } = {},
+): Feature[] {
+  if (opts.skip) return [];
+  const diameter = radius * 2;
+  return [
+    {
+      btType: "BTMSketchConstraint-2",
+      constraintType: "DIAMETER",
+      entityId: `${target}.diameter`,
+      parameters: [
+        { btType: "BTMParameterString-149", value: target, parameterId: "localFirst" },
+        {
+          btType: "BTMParameterQuantity-147",
+          expression: opts.variable ? `#${opts.variable}` : `${diameter} ${unitWord()}`,
+          parameterId: "length",
+          isInteger: false,
+        },
+        { btType: "BTMParameterQuantity-147", expression: "2.2", parameterId: "labelRatio", isInteger: false },
+        { btType: "BTMParameterQuantity-147", expression: "1.25*rad", parameterId: "labelAngle", isInteger: false },
+      ],
+    },
+  ];
+}
+
 /** Width and height as driving dimensions on a rectangle's first two edges.
  *  `variable` names replace the literal so the sketch is driven by the Part
  *  Studio variable table instead of a number. */
@@ -283,12 +317,19 @@ export function buildCircleSketch(input: {
   center: Point2;
   radius: number;
   planeFeatureId?: string;
+  /** Part Studio variable that drives the diameter instead of the literal. */
+  diameterVariable?: string;
+  /** Leave the circle undimensioned (upstream behaviour). */
+  undimensioned?: boolean;
 }): Feature {
-  // No RADIUS dimension here on purpose: a circle in this representation carries
-  // its radius inside the curve geometry, so a radius constraint on top lands
-  // OVERDEFINED (verified against a live Part Studio — featureStatus WARNING).
-  // Drive circle size through a Part Studio variable or a feature update instead.
-  return sketchFeature({ ...input, entities: [circleEntity("circle.1", input.center, input.radius)] });
+  return sketchFeature({
+    ...input,
+    entities: [circleEntity("circle.1", input.center, input.radius)],
+    constraints: circleDiameterDimension("circle.1", input.radius, {
+      variable: input.diameterVariable,
+      skip: input.undimensioned,
+    }),
+  });
 }
 
 export function buildLineSketch(input: {

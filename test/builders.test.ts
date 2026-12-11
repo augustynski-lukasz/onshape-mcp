@@ -130,9 +130,17 @@ test("rectangle dimensions can be driven by variables, or skipped", () => {
   assert.deepEqual(bare.feature.constraints, []);
 });
 
-test("a circle sketch stays undimensioned, because a radius constraint over-defines it", () => {
+test("a circle sketch carries a diameter dimension, not a radius one", () => {
   const sketch = buildCircleSketch({ name: "C", plane: "Front", center: [0, 0], radius: 0.5 }) as any;
-  assert.deepEqual(sketch.feature.constraints, []);
+  const constraints = sketch.feature.constraints as Array<Record<string, any>>;
+  assert.equal(constraints.length, 1);
+  assert.equal(constraints[0].constraintType, "DIAMETER");
+  // A RADIUS constraint on this circle representation comes back OVERDEFINED
+  // against a live Part Studio; DIAMETER is the form Onshape accepts.
+  const expression = (constraints[0].parameters as Array<Record<string, any>>).find((p) => p.parameterId === "length");
+  assert.equal(expression?.expression, "1 in");
+  const bare = buildCircleSketch({ name: "C", plane: "Front", center: [0, 0], radius: 0.5, undimensioned: true }) as any;
+  assert.deepEqual(bare.feature.constraints, []);
 });
 
 test("extrude carries the sketch region, operation and depth expression", () => {

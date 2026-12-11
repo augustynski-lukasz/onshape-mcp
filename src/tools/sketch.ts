@@ -68,12 +68,22 @@ export const sketchTools: ToolDef[] = [
   {
     name: "onshape_sketch_circle",
     title: "Sketch a circle",
-    description: "Add a sketch holding one circle.",
+    description:
+      "Add a sketch holding one circle. The circle comes dimensioned with a driving diameter " +
+      "(pass undimensioned: true for the bare upstream payload; diameter_variable drives it from the variable table).",
     inputSchema: {
       ...sketchBase,
       name: nameShape("Sketch circle"),
       center: point2Shape("Circle centre."),
       radius: z.number().positive().describe(`Radius in ${unitName()}.`),
+      diameter_variable: z
+        .string()
+        .optional()
+        .describe("Part Studio variable that drives the diameter instead of the numeric dimension."),
+      undimensioned: z
+        .boolean()
+        .optional()
+        .describe("Leave the circle with bare geometry and no dimension (upstream behaviour)."),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>
@@ -83,6 +93,8 @@ export const sketchTools: ToolDef[] = [
           planeFeatureId: args.plane_feature,
           center: parsePoint2(args.center),
           radius: args.radius,
+          diameterVariable: args.diameter_variable,
+          undimensioned: args.undimensioned,
         }),
       ),
   },
