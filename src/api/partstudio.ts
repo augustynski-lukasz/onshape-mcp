@@ -189,7 +189,7 @@ export class PartStudioManager {
       " return { bodies: size(bs)," +
       `   minx: b.minCorner[0]/${unit}, miny: b.minCorner[1]/${unit}, minz: b.minCorner[2]/${unit},` +
       `   maxx: b.maxCorner[0]/${unit}, maxy: b.maxCorner[1]/${unit}, maxz: b.maxCorner[2]/${unit},` +
-      `   vol: vol/(${unit}*${unit}*${unit}) }; }`;
+      `   volUnit3: vol/(${unit}*${unit}*${unit}) }; }`;
     const response = await this.evaluateFeatureScript(documentId, workspaceId, elementId, script);
     if (!isRecord(response) || response.result === null || response.result === undefined) {
       throw new FeatureScriptError(featurescriptMessages(response));
@@ -206,7 +206,7 @@ export class PartStudioManager {
         volume_in3: 0,
       };
     }
-    const volume = Number(d.vol ?? 0);
+    const volume = Number(d.volUnit3 ?? 0);
     const volumeMm3 = lengthUnit() === "mm" ? volume : volume * 25.4 ** 3;
     return {
       bodies,
