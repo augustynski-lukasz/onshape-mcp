@@ -5,6 +5,7 @@
  * optional and default to those values. The schema is built once at startup, so
  * the model sees exactly which ids it must supply. */
 
+import { unitName } from "../units.js";
 import { writeFileSync } from "node:fs";
 import { z } from "zod";
 
@@ -92,7 +93,7 @@ export const operationShape = z
   .describe("NEW makes a new body; ADD/REMOVE/INTERSECT combine with existing bodies (default NEW).");
 
 export const point2Shape = (description: string) =>
-  z.union([z.tuple([z.number(), z.number()]), z.string()]).describe(`${description} As [x, y] inches or "x,y".`);
+  z.union([z.tuple([z.number(), z.number()]), z.string()]).describe(`${description} As [x, y] in ${unitName()} or "x,y".`);
 
 export const validateShape = {
   validate: z

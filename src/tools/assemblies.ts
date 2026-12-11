@@ -1,5 +1,6 @@
 /** Assemblies: instances, mates, relations, mate values, BOM and transforms. */
 
+import { unitName } from "../units.js";
 import { z } from "zod";
 
 import type { MateValue, MateValueUpdate } from "../api/assemblies.js";
@@ -36,7 +37,7 @@ const mateConnectorShape = z.union([
     .describe("A mate connector defined in the Part Studio, as onshape_get_assembly lists it."),
 ]);
 
-/** Mate values in inches and degrees, each key carrying its unit. */
+/** Mate values in the length unit and degrees, each key carrying its unit. */
 function mateValuesForUser(values: MateValue[]): Array<Record<string, unknown>> {
   return values.map((value) => {
     const out: Record<string, unknown> = {
@@ -60,7 +61,7 @@ const mateValueInputShape = Object.fromEntries(
     z
       .number()
       .optional()
-      .describe(key.startsWith("translation") ? `${key}, inches.` : `${key}, degrees.`),
+      .describe(key.startsWith("translation") ? `${key}, ${unitName()}.` : `${key}, degrees.`),
   ]),
 );
 
@@ -288,7 +289,7 @@ export const assemblyTools: ToolDef[] = [
         .number()
         .positive()
         .optional()
-        .describe("RACK_AND_PINION and SCREW: travel per full turn, inches. A pinion's is its pitch circumference."),
+        .describe(`RACK_AND_PINION and SCREW: travel per full turn, in ${unitName()}. A pinion's is its pitch circumference.`),
       reverse: z.boolean().optional().describe("Reverse the direction of the coupling."),
       dofs: z
         .array(z.enum(["Rz", "Tz"]))
@@ -315,7 +316,7 @@ export const assemblyTools: ToolDef[] = [
     name: "onshape_get_mate_values",
     title: "Get mate values",
     description:
-      "Where every mate currently sits: each degree of freedom's value, translations in inches and rotations in " +
+      `Where every mate currently sits: each degree of freedom's value, translations in ${unitName()} and rotations in ` +
       "degrees, keyed by unit (translationZ_in, rotationZ_deg).",
     inputSchema: { ...targetShape },
     annotations: { readOnlyHint: true },
@@ -329,7 +330,7 @@ export const assemblyTools: ToolDef[] = [
     title: "Set mate values",
     description:
       "Drive top-level mates to new positions — turn a revolute, slide a slider — and read them back; relations " +
-      "move the coupled mates too. Values are inches and degrees. Fails when Onshape does not apply a value, which " +
+      `move the coupled mates too. Values are ${unitName()} and degrees. Fails when Onshape does not apply a value, which ` +
       "it does silently for mates with limits enabled and for positions the rest of the assembly cannot reach.",
     inputSchema: {
       ...targetShape,

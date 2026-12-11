@@ -7,6 +7,10 @@
 
 export type Feature = Record<string, unknown>;
 
+import { toMeters as toMetersImpl, unitWord } from "../units.js";
+
+/** Kept for callers that still convert by hand; the live factor now comes from
+ *  `units.ts` so ONSHAPE_LENGTH_UNIT applies everywhere. */
 export const INCH_TO_METER = 0.0254;
 
 /** Onshape's three default planes have fixed deterministic ids. */
@@ -23,7 +27,7 @@ export function planeId(name: string): string {
 }
 
 export function toMeters(value: number): number {
-  return value * INCH_TO_METER;
+  return toMetersImpl(value);
 }
 
 /** Accepts "1.5,-2" or [1.5, -2]. */
@@ -102,7 +106,7 @@ export function pSketchEdges(parameterId: string, sketchFeatureId: string): Feat
 export function pQuantity(
   parameterId: string,
   value: number,
-  units = "in",
+  units = unitWord(),
   opts: { variable?: string; isInteger?: boolean; expression?: string } = {},
 ): Feature {
   let expression: string;

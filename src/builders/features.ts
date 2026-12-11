@@ -2,6 +2,7 @@
  *  chamfer, shell, draft, mirror, patterns and construction planes.
  *  Derived from onshape-cli (MIT, see NOTICE). */
 
+import { unitDefault, unitWord } from "../units.js";
 import {
   featureCall,
   pBool,
@@ -51,7 +52,7 @@ export function buildExtrude(input: {
     if (input.depth === undefined && !input.depthVariable) {
       throw new Error(`A ${end.toLowerCase()} extrude needs a depth or a depth variable.`);
     }
-    parameters.push(pQuantity("depth", input.depth ?? 0, "in", { variable: input.depthVariable }));
+    parameters.push(pQuantity("depth", input.depth ?? 0, unitWord(), { variable: input.depthVariable }));
   }
   // Onshape's extrude takes symmetry as its own `symmetric` flag on a blind
   // extrude; SYMMETRIC is not among the documented BoundingType values.
@@ -71,7 +72,7 @@ export function buildThicken(input: {
   midplane?: boolean;
   opposite?: boolean;
 }): Feature {
-  const expression = input.thicknessVariable ? `#${input.thicknessVariable}` : `${input.thickness} in`;
+  const expression = input.thicknessVariable ? `#${input.thicknessVariable}` : `${input.thickness} ${unitWord()}`;
   return {
     btType: "BTMFeature-134",
     name: input.name,
@@ -89,7 +90,7 @@ export function buildThicken(input: {
       { btType: "BTMParameterBoolean-144", value: input.midplane ?? false, parameterId: "midplane" },
       { btType: "BTMParameterQuantity-147", expression, parameterId: "thickness1" },
       { btType: "BTMParameterBoolean-144", value: input.opposite ?? false, parameterId: "oppositeDirection" },
-      { btType: "BTMParameterQuantity-147", expression: "0 in", parameterId: "thickness2" },
+      { btType: "BTMParameterQuantity-147", expression: `0 ${unitWord()}`, parameterId: "thickness2" },
     ],
   };
 }
@@ -167,7 +168,7 @@ export function buildSweep(input: {
 export function buildFillet(opts: { name?: string; radius?: number; radiusVariable?: string; filletType?: string } & Selection): Feature {
   return featureCall("fillet", opts.name ?? "Fillet", [
     resolveEntityQuery("entities", opts),
-    pQuantity("radius", opts.radius ?? 0.1, "in", { variable: opts.radiusVariable }),
+    pQuantity("radius", opts.radius ?? unitDefault(2.5, 0.1), unitWord(), { variable: opts.radiusVariable }),
     pEnum("filletType", "FilletType", opts.filletType ?? "EDGE"),
   ]);
 }
@@ -179,7 +180,7 @@ export function buildChamfer(
   const params = [
     resolveEntityQuery("entities", opts),
     pEnum("chamferType", "ChamferType", chamferType),
-    pQuantity("width", opts.width ?? 0.1, "in", { variable: opts.widthVariable }),
+    pQuantity("width", opts.width ?? unitDefault(2.5, 0.1), unitWord(), { variable: opts.widthVariable }),
   ];
   if (chamferType === "OFFSET_ANGLE" && opts.angle !== undefined) {
     params.push(pQuantity("angle", opts.angle, "deg"));
@@ -201,7 +202,7 @@ export function buildShell(opts: {
   else entities = pQuery("entities", { deterministicIds: [] });
   return featureCall("shell", opts.name ?? "Shell", [
     entities,
-    pQuantity("thickness", opts.thickness ?? 0.125, "in", { variable: opts.thicknessVariable }),
+    pQuantity("thickness", opts.thickness ?? unitDefault(3, 0.125), unitWord(), { variable: opts.thicknessVariable }),
     pBool("oppositeDirection", !(opts.inward ?? true)),
   ]);
 }
@@ -336,7 +337,7 @@ export function buildOffsetPlane(opts: {
   return featureCall("cPlane", opts.name ?? "Plane", [
     pEnum("cplaneType", "CPlaneType", "OFFSET"),
     base,
-    pQuantity("offset", opts.offset ?? 1),
+    pQuantity("offset", opts.offset ?? unitDefault(25, 1)),
     pBool("oppositeDirection", false),
   ]);
 }

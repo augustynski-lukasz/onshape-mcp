@@ -1,7 +1,7 @@
 /** Sketch payloads. Derived from onshape-cli (MIT, see NOTICE).
  *
- * All input lengths are inches; Onshape stores metres, so every coordinate goes
- * through toMeters(). Sketches are emitted without constraints: the geometry is
+ * All input lengths are in the boundary unit (ONSHAPE_LENGTH_UNIT); Onshape stores
+ * metres, so every coordinate goes through toMeters(). Sketches are emitted without constraints: the geometry is
  * fully specified by coordinates, which is what a program wants. */
 
 import { type Feature, parsePoint2, planeId, pQuery, toMeters } from "./params.js";

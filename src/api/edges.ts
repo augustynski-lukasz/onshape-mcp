@@ -1,11 +1,10 @@
 /** Edge discovery for selecting fillet/chamfer targets.
  *  Derived from onshape-cli (MIT, see NOTICE). */
 
+import { fromMeters, unitWord } from "../units.js";
 import type { OnshapeClient } from "./client.js";
 import { unwrapFeatureScriptResult } from "./fsvalue.js";
 import { isRecord } from "./util.js";
-
-const INCH_TO_METER = 0.0254;
 
 const round6 = (n: number): number => Math.round(n * 1e6) / 1e6;
 
@@ -33,13 +32,13 @@ export class EdgeQuery {
           type: String(geometryTypeOf(edge, curve, geom)).toLowerCase(),
         };
         const radius = typeof curve.radius === "number" ? curve.radius : geom.radius;
-        if (typeof radius === "number") info.radius = round6(radius / INCH_TO_METER);
+        if (typeof radius === "number") info.radius = round6(fromMeters(radius));
         // The centre tells a hole rim from a fillet arc of the same radius.
-        if (typeof radius === "number" && isRecord(curve.origin)) info.center = pointInInches(curve.origin);
+        if (typeof radius === "number" && isRecord(curve.origin)) info.center = pointInUnits(curve.origin);
         edges.push(info);
       }
     }
-    return { edges, count: edges.length, bodyCount: bodies.length };
+    return { edges, count: edges.length, bodyCount: bodies.length, units: unitWord() };
   }
 
   async findCircularEdges(
@@ -82,8 +81,8 @@ export class EdgeQuery {
   }
 }
 
-function pointInInches(point: Record<string, any>): number[] {
-  return [point.x, point.y, point.z].map((value) => round6(Number(value) / INCH_TO_METER));
+function pointInUnits(point: Record<string, any>): number[] {
+  return [point.x, point.y, point.z].map((value) => round6(fromMeters(Number(value))));
 }
 
 /** bodydetails labels the curve in `curve.type`; older payloads may not, so

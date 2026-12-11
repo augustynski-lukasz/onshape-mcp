@@ -1,5 +1,6 @@
 /** Edge discovery — how you find the ids to hand to fillet and chamfer. */
 
+import { unitDefault, unitName } from "../units.js";
 import { z } from "zod";
 
 import { run } from "./feature-helpers.js";
@@ -12,7 +13,7 @@ export const geometryTools: ToolDef[] = [
     title: "List edges",
     description:
       "Every edge of every solid body, with its deterministic id, owning body, type, and for circles and arcs the " +
-      "radius and centre (inches).",
+      `radius and centre (${unitName()}).`,
     inputSchema: { ...targetShape },
     annotations: { readOnlyHint: true },
     handler: (args, ctx) => {
@@ -25,11 +26,11 @@ export const geometryTools: ToolDef[] = [
     title: "Find circular edges",
     description:
       "Circular edges (full circles and arcs), optionally only those matching a radius, with each one's centre in " +
-      "inches — the usual way to pick hole rims to fillet, or to check where the holes are.",
+      `${unitName()} — the usual way to pick hole rims to fillet, or to check where the holes are.`,
     inputSchema: {
       ...targetShape,
-      radius: z.number().positive().optional().describe("Only return edges with this radius, in inches."),
-      tolerance: z.number().positive().optional().describe("Radius match tolerance in inches (default 0.001)."),
+      radius: z.number().positive().optional().describe(`Only return edges with this radius, in ${unitName()}.`),
+      tolerance: z.number().positive().optional().describe(`Radius match tolerance in ${unitName()} (default ${unitDefault(0.025, 0.001)}).`),
     },
     annotations: { readOnlyHint: true },
     handler: (args, ctx) => {

@@ -5,7 +5,8 @@
  * are different from the Part Studio query types. */
 
 import { isRecord } from "../api/util.js";
-import { INCH_TO_METER, pBool, pEnum, pQuantity, type Feature } from "./params.js";
+import { fromMeters, toMeters, unitName, unitWord } from "../units.js";
+import { pBool, pEnum, pQuantity, type Feature } from "./params.js";
 
 /** A mate connector to join: the feature id of an assembly-level connector, or
  *  a connector defined in a Part Studio, named by the occurrence path of the
@@ -110,7 +111,7 @@ export function relationDofs(relationType: RelationType, mateTypes: string[]): M
 }
 
 /** A relation coupling two mates: a gear or linear ratio, or a rack-and-pinion
- *  or screw distance per revolution in inches. */
+ *  or screw distance per revolution in the length unit. */
 export function buildMateRelation(opts: {
   name?: string;
   relationType: RelationType;
@@ -121,7 +122,7 @@ export function buildMateRelation(opts: {
 }): Feature {
   const usesLength = opts.relationType === "RACK_AND_PINION" || opts.relationType === "SCREW";
   if (usesLength && !(opts.distancePerRevolution && opts.distancePerRevolution > 0)) {
-    throw new Error(`A ${opts.relationType} relation needs a positive distance per revolution (inches).`);
+    throw new Error(`A ${opts.relationType} relation needs a positive distance per revolution (${unitName()}).`);
   }
   if (!usesLength && opts.ratio !== undefined && !(opts.ratio > 0)) {
     throw new Error(`A ${opts.relationType} relation needs a positive ratio.`);
@@ -146,7 +147,7 @@ export function buildMateRelation(opts: {
           parameterId: "matesQuery",
         },
         usesLength
-          ? pQuantity("relationLength", opts.distancePerRevolution as number, "in")
+          ? pQuantity("relationLength", opts.distancePerRevolution as number, unitWord())
           : pQuantity("relationRatio", opts.ratio ?? 1, ""),
         pBool("reverseDirection", opts.reverse ?? false),
       ],
@@ -154,7 +155,7 @@ export function buildMateRelation(opts: {
   };
 }
 
-/** Mate values move between Onshape's metres and radians and the inches and
+/** Mate values move between Onshape's metres and radians and the length unit and
  *  degrees used at every boundary of this server. */
 export const MATE_VALUE_KEYS = [
   "translationX",
@@ -168,14 +169,14 @@ export type MateValueKey = (typeof MATE_VALUE_KEYS)[number];
 
 const isTranslation = (key: MateValueKey) => key.startsWith("translation");
 /** The user-facing name of a degree of freedom, unit included. */
-export const mateValueField = (key: MateValueKey) => (isTranslation(key) ? `${key}_in` : `${key}_deg`);
+export const mateValueField = (key: MateValueKey) => (isTranslation(key) ? `${key}_${unitWord()}` : `${key}_deg`);
 
 export function mateValueToUser(key: MateValueKey, value: number): number {
-  return isTranslation(key) ? value / INCH_TO_METER : (value * 180) / Math.PI;
+  return isTranslation(key) ? fromMeters(value) : (value * 180) / Math.PI;
 }
 
 export function mateValueFromUser(key: MateValueKey, value: number): number {
-  return isTranslation(key) ? value * INCH_TO_METER : (value * Math.PI) / 180;
+  return isTranslation(key) ? toMeters(value) : (value * Math.PI) / 180;
 }
 
 /** An implicit mate connector on an instance, placed by inference (CENTROID,

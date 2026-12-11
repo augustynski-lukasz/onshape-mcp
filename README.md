@@ -1,5 +1,9 @@
 # Onshape MCP server
 
+> **Fork notes** (augustynski-lukasz/onshape-mcp): lengths are millimetres by default —
+> see [Length unit](#length-unit); set `ONSHAPE_LENGTH_UNIT=in` for upstream behaviour.
+
+
 Drive [Onshape](https://www.onshape.com) CAD from an AI assistant. 93 tools for
 documents, part studios, sketching, solid features, assemblies, drawings,
 measurement and export — and no setup beyond installing it: the first tool call
@@ -101,8 +105,11 @@ or `{"ok": false, "error": …, "detail": …}`.
 
 Worth knowing:
 
-- **Units are inches and degrees** throughout, except STL exports, which are
-  millimetres by default because that is what slicers assume.
+- **Units are millimetres and degrees** throughout in this fork
+  (`ONSHAPE_LENGTH_UNIT=mm`, the default; set `in` for the upstream inch
+  behaviour). STL exports stay millimetres by default because that is what
+  slicers assume. Every length result also carries a `units` field, and the
+  clearance tool reports both `*_mm` and `*_in` regardless of the mode.
 - **Feature tools validate by default.** Onshape answers `200` for a feature
   that fails to regenerate, so each tool re-reads the feature state and fails
   loudly instead. `update_feature` also fails when the edit puts another
@@ -143,9 +150,27 @@ Every setting is optional.
 | `ONSHAPE_MCP_SIGNIN_WAIT_MS` | How long a call waits for sign-in (default 120000) |
 | `ONSHAPE_DOC`, `ONSHAPE_WS`, `ONSHAPE_ELEM` | Default target; these arguments become optional when set |
 | `ONSHAPE_MCP_OUTPUT_DIR` | Where relative export paths land (default: working directory) |
+| `ONSHAPE_LENGTH_UNIT` | `mm` (default here) or `in`: the unit every length input and output uses. Angles stay degrees |
 | `ONSHAPE_MCP_MAX_RESPONSE_BYTES` | Response size before spilling to a file (default 200000) |
 | `ONSHAPE_MCP_CONFIG` | Credential file path (default `~/.onshape-mcp/credentials.json`) |
 | `ONSHAPE_TIMEOUT_MS` | Per-request timeout (default 120000) |
+
+### Length unit
+
+Lengths are millimetres by default. One environment variable switches the whole
+server between the two boundary units:
+
+```bash
+ONSHAPE_LENGTH_UNIT=mm npx -y @gpambrozio/onshape-mcp   # default: metric
+ONSHAPE_LENGTH_UNIT=in npx -y @gpambrozio/onshape-mcp   # upstream inch behaviour
+```
+
+In metric mode every length argument is millimetres (a 60 mm bracket is
+`width: 60`), feature expressions go to Onshape as `"25 mm"`, sketch
+coordinates are converted to metres, and results come back in millimetres and
+mm³. Defaults that used to be round inches are round millimetres instead: a
+fillet radius defaults to 2.5 mm, a shell wall to 3 mm, a plane offset to 25 mm.
+Angles are degrees in both modes.
 
 Secrets go to the OS keychain (service `onshape-mcp`) when one is available, and
 the config file then holds only non-secret metadata. Without a keychain the file

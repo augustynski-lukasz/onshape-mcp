@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `ONSHAPE_LENGTH_UNIT` (`mm` | `in`) makes the whole server work in one length
+  unit at its boundary. `mm` is the default in this fork; `in` restores the
+  upstream numbers. Length inputs, feature expressions (`"25 mm"`), sketch
+  coordinates, mate translations, edge radii, measurement boxes and volumes all
+  follow the setting, and results carry a `units` field. Unit-aware defaults:
+  fillet radius 2.5 mm, chamfer 2.5 mm, shell wall 3 mm, plane offset 25 mm.
+
 ### Changed
 
 - `onshape_update_feature` now checks regeneration after the edit, as the add

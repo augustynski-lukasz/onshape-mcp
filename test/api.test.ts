@@ -1,3 +1,5 @@
+import "./support/inch-mode.js";
+
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

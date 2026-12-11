@@ -1,5 +1,6 @@
 /** Part Studio reads, raw feature editing, measurement and FeatureScript. */
 
+import { unitName } from "../units.js";
 import { z } from "zod";
 
 import { decodeFsValue, featurescriptMessages } from "../api/fsvalue.js";
@@ -116,7 +117,7 @@ export const partStudioTools: ToolDef[] = [
     name: "onshape_measure",
     title: "Measure the model",
     description:
-      "Body count, overall bounding box in inches and total volume. Use this to check a model matches its intended " +
+      `Body count, overall bounding box in ${unitName()} and total volume. Use this to check a model matches its intended ` +
       "dimensions before exporting.",
     inputSchema: { ...targetShape },
     annotations: { readOnlyHint: true },
@@ -131,7 +132,7 @@ export const partStudioTools: ToolDef[] = [
     description:
       "Minimum distance between two solid bodies in the same Part Studio, each named by part id or by the feature " +
       "that created it. 0 (clear: false) means they touch or overlap, so this is also the interference check — e.g. " +
-      "a bracket against a dummy servo body. Returns inches and millimetres, plus the closest point on each body.",
+      `a bracket against a dummy servo body. Returns ${unitName()} and millimetres, plus the closest point on each body.`,
     inputSchema: {
       ...targetShape,
       a: bodyRefShape("first"),

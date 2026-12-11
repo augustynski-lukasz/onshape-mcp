@@ -5,6 +5,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 import type { AuthPrompter, PromptOutcome } from "./auth/prompt.js";
 import { allTools, ToolContext } from "./tools/index.js";
+import { unitName } from "./units.js";
 
 export const VERSION = "0.3.0";
 
@@ -21,7 +22,7 @@ Ids: most tools need a document, workspace and element id. They are the three
 segments of an Onshape URL: cad.onshape.com/documents/<doc>/w/<ws>/e/<elem>.
 onshape_get_document_summary lists every workspace and element of a document.
 
-Units: lengths are inches and angles are degrees everywhere in this server.
+Units: lengths are ${unitName()} and angles are degrees everywhere in this server (ONSHAPE_LENGTH_UNIT).
 
 Working order that avoids rework:
   1. Search before creating, so repeated runs do not make duplicate documents.

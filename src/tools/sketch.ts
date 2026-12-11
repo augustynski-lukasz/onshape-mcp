@@ -1,5 +1,6 @@
-/** Sketching tools. Every coordinate is in inches. */
+/** Sketching tools. Every coordinate is in the boundary length unit (ONSHAPE_LENGTH_UNIT). */
 
+import { unitName } from "../units.js";
 import { z } from "zod";
 
 import { parsePoint2 } from "../builders/params.js";
@@ -27,7 +28,7 @@ export const sketchTools: ToolDef[] = [
   {
     name: "onshape_sketch_rectangle",
     title: "Sketch a rectangle",
-    description: "Add a sketch holding one closed rectangle, ready to extrude. Corners are opposite, in inches.",
+    description: `Add a sketch holding one closed rectangle, ready to extrude. Corners are opposite, in ${unitName()}.`, 
     inputSchema: {
       ...sketchBase,
       name: nameShape("Sketch"),
@@ -53,7 +54,7 @@ export const sketchTools: ToolDef[] = [
       ...sketchBase,
       name: nameShape("Sketch circle"),
       center: point2Shape("Circle centre."),
-      radius: z.number().positive().describe("Radius in inches."),
+      radius: z.number().positive().describe(`Radius in ${unitName()}.`),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>
@@ -99,7 +100,7 @@ export const sketchTools: ToolDef[] = [
       plane: planeShape,
       name: nameShape("Sketch circle and axis"),
       center: point2Shape("Circle centre."),
-      radius: z.number().positive().describe("Radius in inches."),
+      radius: z.number().positive().describe(`Radius in ${unitName()}.`),
       axis_start: point2Shape("Axis start."),
       axis_end: point2Shape("Axis end."),
     },
@@ -132,7 +133,7 @@ export const sketchTools: ToolDef[] = [
             start: z.any().optional().describe("Line start [x, y]."),
             end: z.any().optional().describe("Line end [x, y]."),
             center: z.any().optional().describe("Circle or arc centre [x, y]."),
-            radius: z.number().optional().describe("Circle or arc radius, inches."),
+            radius: z.number().optional().describe(`Circle or arc radius, in ${unitName()}.`),
             corner1: z.any().optional().describe("Rectangle corner [x, y]."),
             corner2: z.any().optional().describe("Opposite rectangle corner [x, y]."),
             start_angle: z.number().optional().describe("Arc start angle in degrees, counter-clockwise from +X."),
@@ -169,8 +170,8 @@ export const sketchTools: ToolDef[] = [
       name: nameShape("Candy cane centerline"),
       x: z.number().optional().describe("X position of the stem (default 0)."),
       bottom: z.number().optional().describe("Y of the stem's bottom (default 0)."),
-      straight_height: z.number().positive().describe("Length of the straight stem, inches."),
-      hook_radius: z.number().positive().describe("Radius of the hook, inches."),
+      straight_height: z.number().positive().describe(`Length of the straight stem, in ${unitName()}.`),
+      hook_radius: z.number().positive().describe(`Radius of the hook, in ${unitName()}.`),
       hook_angle: z.number().optional().describe("Sweep of the hook in degrees (default 210)."),
       segments: z.number().int().min(2).optional().describe("Total segments used to approximate the path (default 24)."),
     },

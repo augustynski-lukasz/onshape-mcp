@@ -1,6 +1,7 @@
 /** Solid features: extrude, revolve, sweep, thicken, booleans, edge treatments,
- *  patterns and construction planes. Lengths are inches, angles degrees. */
+ *  patterns and construction planes. Lengths are in ONSHAPE_LENGTH_UNIT, angles degrees. */
 
+import { unitDefault, unitName } from "../units.js";
 import { z } from "zod";
 
 import {
@@ -60,7 +61,7 @@ export const featureTools: ToolDef[] = [
       depth: z
         .number()
         .optional()
-        .describe("Extrusion depth in inches; the total depth when symmetric. Required unless THROUGH_ALL or depth_variable."),
+        .describe(`Extrusion depth in ${unitName()}; the total depth when symmetric. Required unless THROUGH_ALL or depth_variable.`),
       depth_variable: z.string().optional().describe("Use a Part Studio variable (by name) for the depth instead."),
       ...extrudeEndShape,
       op: operationShape,
@@ -91,7 +92,7 @@ export const featureTools: ToolDef[] = [
       depth: z
         .number()
         .optional()
-        .describe("Cut depth in inches; the total depth when symmetric. Required unless THROUGH_ALL or depth_variable."),
+        .describe(`Cut depth in ${unitName()}; the total depth when symmetric. Required unless THROUGH_ALL or depth_variable.`),
       depth_variable: z.string().optional().describe("Use a Part Studio variable for the depth."),
       ...extrudeEndShape,
     },
@@ -116,7 +117,7 @@ export const featureTools: ToolDef[] = [
       ...base,
       name: nameShape("Thicken"),
       sketch: z.string().min(1).describe("Feature id of the sketch to thicken."),
-      thickness: z.number().positive().describe("Thickness in inches."),
+      thickness: z.number().positive().describe(`Thickness in ${unitName()}.`),
       thickness_variable: z.string().optional().describe("Use a Part Studio variable for the thickness."),
       midplane: z.boolean().optional().describe("Grow symmetrically about the sketch plane."),
       opposite: z.boolean().optional().describe("Thicken in the opposite direction."),
@@ -201,7 +202,7 @@ export const featureTools: ToolDef[] = [
       ...base,
       ...selectionShape,
       name: nameShape("Fillet"),
-      radius: z.number().positive().optional().describe("Fillet radius in inches (default 0.1)."),
+      radius: z.number().positive().optional().describe(`Fillet radius in ${unitName()} (default ${unitDefault(2.5, 0.1)}).`),
       radius_variable: z.string().optional().describe("Use a Part Studio variable for the radius."),
       type: z.enum(["EDGE", "FULL_ROUND"]).optional().describe("Fillet type (default EDGE)."),
     },
@@ -224,7 +225,7 @@ export const featureTools: ToolDef[] = [
       ...base,
       ...selectionShape,
       name: nameShape("Chamfer"),
-      width: z.number().positive().optional().describe("Chamfer width in inches (default 0.1)."),
+      width: z.number().positive().optional().describe(`Chamfer width in ${unitName()} (default ${unitDefault(2.5, 0.1)}).`),
       width_variable: z.string().optional().describe("Use a Part Studio variable for the width."),
       type: z
         .enum(["EQUAL_OFFSETS", "TWO_OFFSETS", "OFFSET_ANGLE"])
@@ -251,7 +252,7 @@ export const featureTools: ToolDef[] = [
     inputSchema: {
       ...base,
       name: nameShape("Shell"),
-      thickness: z.number().positive().optional().describe("Wall thickness in inches (default 0.125)."),
+      thickness: z.number().positive().optional().describe(`Wall thickness in ${unitName()} (default ${unitDefault(3, 0.125)}).`),
       thickness_variable: z.string().optional().describe("Use a Part Studio variable for the thickness."),
       faces: z.array(z.string()).optional().describe("Deterministic ids of faces to remove."),
       query: z.string().optional().describe("FeatureScript query selecting the faces to remove."),
@@ -356,7 +357,7 @@ export const featureTools: ToolDef[] = [
       type: z.enum(["PART", "FACE", "FEATURE"]).optional().describe("What kind of thing is patterned (default PART)."),
       direction_ids: z.array(z.string()).optional().describe("Deterministic id of an edge giving the direction."),
       direction: z.string().optional().describe("FeatureScript query selecting the direction entity."),
-      distance: z.number().describe("Spacing between instances, inches."),
+      distance: z.number().describe(`Spacing between instances, in ${unitName()}.`),
       count: z.number().int().min(2).describe("Total number of instances, including the original."),
       opposite: z.boolean().optional().describe("Pattern in the opposite direction."),
     },
@@ -413,7 +414,7 @@ export const featureTools: ToolDef[] = [
       base_plane: z.enum(["Front", "Top", "Right"]).optional().describe("Default plane to offset from (default Front)."),
       base_ids: z.array(z.string()).optional().describe("Deterministic ids of the plane or face to offset from."),
       base_query: z.string().optional().describe("FeatureScript query selecting the base plane or face."),
-      offset: z.number().optional().describe("Offset distance in inches (default 1)."),
+      offset: z.number().optional().describe(`Offset distance in ${unitName()} (default ${unitDefault(25, 1)}).`),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>

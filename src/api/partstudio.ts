@@ -1,6 +1,7 @@
 /** Part Studio features, sketches, parts, measurement and validation.
  *  Derived from onshape-cli (MIT, see NOTICE). */
 
+import { fsUnitName, lengthUnit, toMeters, unitWord } from "../units.js";
 import type { OnshapeClient } from "./client.js";
 import { decodeFsValue, featurescriptMessages, FeatureScriptError } from "./fsvalue.js";
 import { isRecord } from "./util.js";
@@ -134,6 +135,7 @@ export class PartStudioManager {
     const sideB = bodyQuery("b", b);
     // Map keys are quoted: FeatureScript rejects a bare key that shares its
     // name with a variable in scope.
+    const unit = fsUnitName();
     const script =
       "function(context is Context, queries){" +
       ` var sideA = ${sideA.expression}; var sideB = ${sideB.expression};` +
@@ -141,8 +143,8 @@ export class PartStudioManager {
       ' if (size(evaluateQuery(context, sideB)) == 0) { return { "missing": "b" }; }' +
       ' var r = evDistance(context, { "side0": sideA, "side1": sideB });' +
       " var p = r.sides[0].point; var q = r.sides[1].point;" +
-      ' return { "distance": r.distance/inch,' +
-      '   "a": [p[0]/inch, p[1]/inch, p[2]/inch], "b": [q[0]/inch, q[1]/inch, q[2]/inch] }; }';
+      ` return { "distance": r.distance/${unit},` +
+      `   "a": [p[0]/${unit}, p[1]/${unit}, p[2]/${unit}], "b": [q[0]/${unit}, q[1]/${unit}, q[2]/${unit}] }; }`;
     const queries: FeatureScriptQueries = { ...sideA.query, ...sideB.query };
     const response = await this.evaluateFeatureScript(documentId, workspaceId, elementId, script, queries);
     if (!isRecord(response) || response.result === null || response.result === undefined) {
@@ -155,21 +157,29 @@ export class PartStudioManager {
     }
     const distance = Number(d.distance);
     if (!Number.isFinite(distance)) throw new Error(`Unexpected evDistance result: ${JSON.stringify(d)}`);
+    const metres = toMeters(distance);
+    const metric = lengthUnit() === "mm";
+    const pointsMm = (points: number[]) => points.map((value) => round4(metric ? value : value * 25.4));
+    const pointsIn = (points: number[]) => points.map((value) => round4(metric ? value / 25.4 : value));
+    const rawA = Array.isArray(d.a) ? (d.a as number[]) : [];
+    const rawB = Array.isArray(d.b) ? (d.b as number[]) : [];
     return {
-      distance_in: round6(distance),
-      distance_mm: round4(distance * 25.4),
+      units: unitWord(),
+      distance: round6(distance),
+      distance_mm: round4(metres * 1000),
+      distance_in: round6(metres / 0.0254),
       // Exactly zero when the bodies touch or interpenetrate; evDistance cannot
       // tell those apart.
-      clear: distance > 0,
-      closest_points_in: {
-        a: (d.a as number[]).map(round4),
-        b: (d.b as number[]).map(round4),
-      },
+      clear: metres > 0,
+      closest_points: { a: rawA.map(round4), b: rawB.map(round4) },
+      closest_points_mm: { a: pointsMm(rawA), b: pointsMm(rawB) },
+      closest_points_in: { a: pointsIn(rawA), b: pointsIn(rawB) },
     };
   }
 
-  /** Bounding box in inches, volume and body count for every solid body. */
+  /** Bounding box, volume and body count for every solid body, in the boundary unit. */
   async measure(documentId: string, workspaceId: string, elementId: string): Promise<Record<string, unknown>> {
+    const unit = fsUnitName();
     const script =
       "function(context is Context, queries){" +
       " var bs = evaluateQuery(context, qAllModifiableSolidBodies());" +
@@ -177,9 +187,9 @@ export class PartStudioManager {
       " var b = evBox3d(context, { topology: qAllModifiableSolidBodies(), tight: true });" +
       " var vol = evVolume(context, { entities: qAllModifiableSolidBodies() });" +
       " return { bodies: size(bs)," +
-      "   minx: b.minCorner[0]/inch, miny: b.minCorner[1]/inch, minz: b.minCorner[2]/inch," +
-      "   maxx: b.maxCorner[0]/inch, maxy: b.maxCorner[1]/inch, maxz: b.maxCorner[2]/inch," +
-      "   vol_in3: vol/(inch*inch*inch) }; }";
+      `   minx: b.minCorner[0]/${unit}, miny: b.minCorner[1]/${unit}, minz: b.minCorner[2]/${unit},` +
+      `   maxx: b.maxCorner[0]/${unit}, maxy: b.maxCorner[1]/${unit}, maxz: b.maxCorner[2]/${unit},` +
+      `   vol: vol/(${unit}*${unit}*${unit}) }; }`;
     const response = await this.evaluateFeatureScript(documentId, workspaceId, elementId, script);
     if (!isRecord(response) || response.result === null || response.result === undefined) {
       throw new FeatureScriptError(featurescriptMessages(response));
@@ -187,10 +197,20 @@ export class PartStudioManager {
     const d = (decodeFsValue(response.result) as Record<string, any>) || {};
     const bodies = Number(d.bodies ?? 0) || 0;
     if (bodies === 0) {
-      return { bodies: 0, bbox: { x: 0, y: 0, z: 0, min: [0, 0, 0], max: [0, 0, 0] }, volume_in3: 0 };
+      return {
+        bodies: 0,
+        units: unitWord(),
+        bbox: { x: 0, y: 0, z: 0, min: [0, 0, 0], max: [0, 0, 0] },
+        volume: 0,
+        volume_mm3: 0,
+        volume_in3: 0,
+      };
     }
+    const volume = Number(d.vol ?? 0);
+    const volumeMm3 = lengthUnit() === "mm" ? volume : volume * 25.4 ** 3;
     return {
       bodies,
+      units: unitWord(),
       bbox: {
         x: round4(d.maxx - d.minx),
         y: round4(d.maxy - d.miny),
@@ -198,7 +218,10 @@ export class PartStudioManager {
         min: [round4(d.minx), round4(d.miny), round4(d.minz)],
         max: [round4(d.maxx), round4(d.maxy), round4(d.maxz)],
       },
-      volume_in3: round4(Number(d.vol_in3 ?? 0)),
+      volume: round4(volume),
+      volume_unit: unitWord() === "mm" ? "mm3" : "in3",
+      volume_mm3: round4(volumeMm3),
+      volume_in3: round4(volumeMm3 / 25.4 ** 3),
     };
   }
 
