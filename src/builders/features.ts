@@ -165,6 +165,52 @@ export function buildSweep(input: {
   ]);
 }
 
+/** Loft through sketch regions in order, which is how a section that changes
+ *  along a span is modelled (a propeller blade, a duct transition).
+ *
+ *  Onshape takes the section list as an array parameter: each `items` entry is a
+ *  BTMArrayParameterItem-1843 holding one query list under `sheetProfileEntities`.
+ *  A plain BTMParameterQueryList in its place is rejected with "does not match its
+ *  feature spec", and a query list as an array item with "not subtype of
+ *  BTMArrayParameterItem". */
+export function buildLoft(input: {
+  name: string;
+  sectionFeatureIds: string[];
+  operationType?: string;
+  bodyType?: string;
+  defaultScope?: boolean;
+}): Feature {
+  if (input.sectionFeatureIds.length < 2) {
+    throw new Error("A loft needs at least two sketch sections, in order along the loft.");
+  }
+  const items = input.sectionFeatureIds.map((featureId) => ({
+    btType: "BTMArrayParameterItem-1843",
+    parameters: [
+      {
+        btType: "BTMParameterQueryList-148",
+        parameterId: "sheetProfileEntities",
+        parameterName: "",
+        queries: [
+          {
+            btType: "BTMIndividualSketchRegionQuery-140",
+            featureId,
+            queryStatement: null,
+            filterInnerLoops: true,
+            deterministicIds: [],
+          },
+        ],
+      },
+    ],
+  }));
+  return featureCall("loft", input.name, [
+    pEnum("bodyType", "ExtendedToolBodyType", input.bodyType ?? "SOLID"),
+    pEnum("operationType", "NewBodyOperationType", input.operationType ?? "NEW"),
+    pEnum("surfaceOperationType", "NewSurfaceOperationType", "NEW"),
+    { btType: "BTMParameterArray-2025", parameterId: "sheetProfilesArray", parameterName: "", items },
+    pBool("defaultScope", input.defaultScope ?? true),
+  ]);
+}
+
 export function buildFillet(opts: { name?: string; radius?: number; radiusVariable?: string; filletType?: string } & Selection): Feature {
   return featureCall("fillet", opts.name ?? "Fillet", [
     resolveEntityQuery("entities", opts),
@@ -334,10 +380,13 @@ export function buildOffsetPlane(opts: {
   if (opts.basePlaneIds?.length) base = pQuery("entities", { deterministicIds: opts.basePlaneIds });
   else if (opts.basePlaneQuery) base = pQuery("entities", { queryString: opts.basePlaneQuery });
   else base = pQuery("entities", { deterministicIds: [planeId(opts.basePlane ?? "Front")] });
+  // Onshape rejects a negative offset ("does not match its feature spec"): the
+  // magnitude goes in `offset` and the sign into `oppositeDirection`.
+  const offset = opts.offset ?? unitDefault(25, 1);
   return featureCall("cPlane", opts.name ?? "Plane", [
     pEnum("cplaneType", "CPlaneType", "OFFSET"),
     base,
-    pQuantity("offset", opts.offset ?? unitDefault(25, 1)),
-    pBool("oppositeDirection", false),
+    pQuantity("offset", Math.abs(offset)),
+    pBool("oppositeDirection", offset < 0),
   ]);
 }

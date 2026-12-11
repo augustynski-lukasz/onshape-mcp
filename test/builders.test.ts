@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane } from "../src/builders/features.js";
 import { buildCircleSketch, buildRectangleSketch, buildSketchFromEntities } from "../src/builders/sketch.js";
+import { buildLoft } from "../src/builders/features.js";
 import {
   buildAssemblyMate,
   buildMateRelation,
@@ -141,6 +142,36 @@ test("a circle sketch carries a diameter dimension, not a radius one", () => {
   assert.equal(expression?.expression, "1 in");
   const bare = buildCircleSketch({ name: "C", plane: "Front", center: [0, 0], radius: 0.5, undimensioned: true }) as any;
   assert.deepEqual(bare.feature.constraints, []);
+});
+
+test("a loft passes its sections as array items under sheetProfilesArray", () => {
+  const loft = buildLoft({ name: "L", sectionFeatureIds: ["F1", "F2", "F3"] }) as any;
+  const parameters = parametersOf(loft);
+  const array = parameters.find((parameter) => parameter.parameterId === "sheetProfilesArray")!;
+  assert.equal(array.btType, "BTMParameterArray-2025");
+  // Onshape rejects a query list here: the item must be a BTMArrayParameterItem.
+  assert.deepEqual(array.items.map((item: any) => item.btType), [
+    "BTMArrayParameterItem-1843",
+    "BTMArrayParameterItem-1843",
+    "BTMArrayParameterItem-1843",
+  ]);
+  const firstQuery = array.items[0].parameters[0];
+  assert.equal(firstQuery.parameterId, "sheetProfileEntities");
+  assert.equal(firstQuery.queries[0].btType, "BTMIndividualSketchRegionQuery-140");
+  assert.equal(firstQuery.queries[0].featureId, "F1");
+  const enums = parameters.filter((parameter) => parameter.btType === "BTMParameterEnum-145").map((parameter) => parameter.value);
+  assert.deepEqual(enums, ["SOLID", "NEW", "NEW"]);
+  assert.throws(() => buildLoft({ name: "L", sectionFeatureIds: ["F1"] }), /at least two/);
+});
+
+test("a negative plane offset becomes a magnitude plus oppositeDirection", () => {
+  const negative = buildOffsetPlane({ basePlane: "Right", offset: -20 }) as any;
+  const offset = parameter(negative, "offset");
+  const opposite = parameter(negative, "oppositeDirection");
+  assert.equal(offset.expression, "20 in", "the magnitude, not a negative quantity");
+  assert.equal(opposite.value, true);
+  const positive = buildOffsetPlane({ basePlane: "Right", offset: 20 }) as any;
+  assert.equal(parameter(positive, "oppositeDirection").value, false);
 });
 
 test("extrude carries the sketch region, operation and depth expression", () => {

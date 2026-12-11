@@ -13,6 +13,7 @@ import {
   buildExtrude,
   buildFillet,
   buildLinearPattern,
+  buildLoft,
   buildMirror,
   buildOffsetPlane,
   buildRevolve,
@@ -76,6 +77,31 @@ export const featureTools: ToolDef[] = [
           depthVariable: args.depth_variable,
           end: args.end_type,
           opposite: args.opposite,
+        }),
+      ),
+  },
+  {
+    name: "onshape_loft",
+    title: "Loft between sketch sections",
+    description:
+      "Loft a solid through two or more closed sketch regions, in the order given. This is the tool for a profile " +
+      "that changes along a span (a twisted, tapered blade, a duct transition): sketch each section on its own " +
+      "plane, then loft them. op=NEW makes a body, ADD merges, REMOVE cuts, INTERSECT keeps the overlap.",
+    inputSchema: {
+      ...base,
+      name: nameShape("Loft"),
+      sections: z
+        .array(z.string().min(1))
+        .min(2)
+        .describe("Feature ids of the sketch sections, in loft order (root first)."),
+      op: operationShape,
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildLoft({
+          name: args.name ?? "Loft",
+          sectionFeatureIds: args.sections,
+          operationType: args.op ?? "NEW",
         }),
       ),
   },
