@@ -39,6 +39,17 @@ A **radius is written once per unique value**: two corners filleted R13.52 in on
 one `RADIUS` on the first arc and `EQUAL` between the two arcs. Two corners with different radii
 produce two `RADIUS` constraints and no `EQUAL`.
 
+## What the metadata is *not* for
+
+Checked in the UI on the very sketches this payload was read from: once a sketch is closed and
+reopened, the Fillet tool cannot be re-applied to that corner. The sketch is not feature history —
+the trim and the arc are baked. The only editable handle is the **`RADIUS` dimension** on the arc;
+the `visualSharp` point keeps the square corner as a solvable reference (and a snapping point), it
+does not open a dialog, and `sketchToolType: "FILLET"` is a provenance marker rather than UI state.
+
+Practical consequence: emulating a fillet means reproducing **trimmed lines + tangency + a radius
+dimension**, not restoring a tool session. Anything beyond that is cosmetic bookkeeping.
+
 ## Consequences
 
 - Handing the sketch a bare arc with coincident endpoints reproduces the **look**, not the behaviour:

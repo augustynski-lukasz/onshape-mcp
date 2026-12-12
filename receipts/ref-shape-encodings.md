@@ -17,7 +17,7 @@ Example: a rounded rectangle 260 × 100 with R30 corners.
 
 | Encoding | Edges | Loft-compatible as a section | Hands-on editing in UI | Cost |
 | --- | --- | --- | --- | --- |
-| 4 lines + 4 arcs (what a UI Sketch fillet writes) | 8 | yes, if every section also has 8 | best: `TANGENT` relations + `RADIUS` dimension, editable by hand — see `ref-sketch-fillet-encoding.md` | most entities to keep in sync |
+| 4 lines + 4 arcs (what a UI Sketch fillet writes) | 8 | yes, if every section also has 8 | good: `TANGENT` relations + `RADIUS` dimension; the corner itself cannot be re-filleted after closing the sketch, only the radius edited — see `ref-sketch-fillet-encoding.md` | most entities to keep in sync |
 | polyline, 80 sampled points | 80 | **no** — ~50 collinear triples give zero-curvature strips | **bad**: 80 unrelated points, no radii, no relations | cheap to generate, unusable afterwards |
 | superellipse `abs(x/a)^n + abs(y/b)^n = 1` sampled into arcs | 1 closed curve | yes | medium: one curve, `a`, `b`, `n` exist only in the generator | needs regeneration to change `n` |
 | 2 conics / 2 Béziers | 2 | yes — the easiest invariant to hold | medium: control points can be dragged, but no driving dimensions | simplest to keep consistent across sections |
