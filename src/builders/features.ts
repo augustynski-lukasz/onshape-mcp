@@ -436,6 +436,87 @@ export function buildWrap(input: {
   ]);
 }
 
+/** Fill a hole bounded by edges. Payload read from a working public document: the `edges` array is
+ *  what the spec cannot describe — each item pairs `entities` (a query over geometry ids) with its
+ *  own `continuity` enum (`GeometricContinuity`, G0/G1/G2). */
+export function buildFill(input: {
+  name?: string;
+  edgeGroups: Array<{ ids: string[]; continuity?: "G0" | "G1" | "G2" }>;
+  operationType?: "NEW" | "ADD";
+  constraintMode?: "PRECISE" | "SAMPLED";
+  guideIds?: string[];
+  showIsocurves?: boolean;
+}): Feature {
+  if (!input.edgeGroups.length) throw new Error("Fill needs at least one group of boundary edges.");
+  const items = input.edgeGroups.map((group) => ({
+    btType: "BTMArrayParameterItem-1843",
+    parameters: [
+      { btType: "BTMParameterQueryList-148", parameterId: "entities", parameterName: "", queries: [{ btType: "BTMIndividualQuery-138", deterministicIds: group.ids }] },
+      pEnum("continuity", "GeometricContinuity", group.continuity ?? "G0"),
+    ],
+  }));
+  const params: Feature[] = [
+    pQuery("preselectedEntities", { deterministicIds: [] }),
+    pEnum("surfaceOperationType", "NewSurfaceOperationType", input.operationType ?? "NEW"),
+    { btType: "BTMParameterArray-2025", parameterId: "edges", parameterName: "", items },
+    pBool("addGuides", Boolean(input.guideIds?.length)),
+  ];
+  if (input.guideIds?.length) {
+    params.push(pQuery("guideEntities", { deterministicIds: input.guideIds }));
+  }
+  params.push(
+    pEnum("constraintMode", "FillConstraintMode", input.constraintMode ?? "PRECISE"),
+    pQuantity("sampleSize", 0, "", {}),
+    pBool("showIsocurves", input.showIsocurves ?? false),
+    pQuantity("curveCount", 0, "", {}),
+    pBool("defaultSurfaceScope", true),
+  );
+  return featureCall("fill", input.name ?? "Fill", params);
+}
+
+/** Boundary surface: one high-quality surface fitted to a four-sided boundary.
+ *
+ *  Both arrays are `BTMParameterArray` of `BTMArrayParameterItem-1843` items whose parameters are
+ *  `uProfileEntities` / `uCondition` / `uMagnitude` / `uReference` (and the `v` equivalents) — read
+ *  from a working public document. Each condition enum is `BSurfEndDerivativeType`. */
+export function buildBoundarySurface(input: {
+  name?: string;
+  uProfiles: Array<{ ids: string[]; condition?: "NONE" | "NORMAL_TO_PROFILE" | "TANGENT_TO_PROFILE" | "MATCH_TANGENT" | "MATCH_CURVATURE"; magnitude?: number; referenceIds?: string[] }>;
+  vProfiles: Array<{ ids: string[]; condition?: "NONE" | "NORMAL_TO_PROFILE" | "TANGENT_TO_PROFILE" | "MATCH_TANGENT" | "MATCH_CURVATURE"; magnitude?: number; referenceIds?: string[] }>;
+  operationType?: "NEW" | "ADD";
+  showIsocurves?: boolean;
+}): Feature {
+  if (!input.uProfiles.length || !input.vProfiles.length) {
+    throw new Error("Boundary surface needs at least one U and one V profile.");
+  }
+  const items = (
+    prefix: "u" | "v",
+    profiles: typeof input.uProfiles,
+  ): Array<Record<string, unknown>> =>
+    profiles.map((profile) => ({
+      btType: "BTMArrayParameterItem-1843",
+      parameters: [
+        {
+          btType: "BTMParameterQueryList-148",
+          parameterId: `${prefix}ProfileEntities`,
+          parameterName: "",
+          queries: [{ btType: "BTMIndividualQuery-138", deterministicIds: profile.ids }],
+        },
+        pEnum(`${prefix}Condition`, "BSurfEndDerivativeType", profile.condition ?? "NONE"),
+        pQuantity(`${prefix}Magnitude`, profile.magnitude ?? 1, "", {}),
+        pQuery(`${prefix}Reference`, { deterministicIds: profile.referenceIds ?? [] }),
+      ],
+    }));
+  return featureCall("boundarySurface", input.name ?? "Boundary surface", [
+    pEnum("surfaceOperationType", "NewSurfaceOperationType", input.operationType ?? "NEW"),
+    { btType: "BTMParameterArray-2025", parameterId: "uProfilesArray", parameterName: "", items: items("u", input.uProfiles) },
+    { btType: "BTMParameterArray-2025", parameterId: "vProfilesArray", parameterName: "", items: items("v", input.vProfiles) },
+    pBool("showIsocurves", input.showIsocurves ?? false),
+    pQuantity("curveCount", 0, "", {}),
+    pBool("defaultSurfaceScope", true),
+  ]);
+}
+
 export function buildFillet(opts: { name?: string; radius?: number; radiusVariable?: string; filletType?: string } & Selection): Feature {
   return featureCall("fillet", opts.name ?? "Fillet", [
     resolveEntityQuery("entities", opts),

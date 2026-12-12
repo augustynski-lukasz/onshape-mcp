@@ -6,6 +6,13 @@ tools: onshape_add_feature, onshape_describe_feature, onshape_get_parts, onshape
 requires: nothing — these were read back from public documents
 depends_on: ref-selection-queries
 
+## Status
+
+`splitPart` is verified end to end (`proc-split-bodies.md`) and `moveFace` by measurement.
+`rib`, `wrap`, `fill` and `boundarySurface` have dedicated tools built from these skeletons but
+**no verified run yet** — treat their output as unconfirmed until one build changes the geometry.
+`sweep`, `loft`, `extrude`, `revolve`, `fillet`, `shell`, `draft` have their own builders.
+
 ## When to use / not to use
 
 - Use when: writing `rib`, `splitPart`, `wrap`, `fill`, `boundarySurface`, `thicken` by hand.

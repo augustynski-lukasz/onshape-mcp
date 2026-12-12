@@ -3,7 +3,7 @@ import "./support/inch-mode.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap } from "../src/builders/features.js";
+import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap, buildFill, buildBoundarySurface } from "../src/builders/features.js";
 import {
   buildCircleSketch,
   buildRectangleSketch,
@@ -764,4 +764,44 @@ test("a wrap keeps its anchors and uses geometry ids for source and destination"
   assert.deepEqual((params.get("destination") as any).queries[0].deterministicIds, ["JHC"]);
   assert.deepEqual((params.get("sourceAnchor") as any).queries[0].deterministicIds, [], "anchors stay present but empty");
   assert.equal((params.get("operationType") as any).value, "REMOVE");
+});
+
+test("a fill pairs every edge group with its own continuity", () => {
+  const feature = buildFill({
+    name: "fill",
+    edgeGroups: [
+      { ids: ["JAA"] },
+      { ids: ["JAB", "JAC"], continuity: "G1" },
+    ],
+  });
+  const body = feature.feature as Record<string, any>;
+  assert.equal(body.featureType, "fill");
+  const edges = body.parameters.find((p: Record<string, any>) => p.parameterId === "edges");
+  assert.equal(edges.items.length, 2);
+  const first = edges.items[0].parameters;
+  assert.deepEqual(first.map((p: Record<string, any>) => p.parameterId), ["entities", "continuity"]);
+  assert.equal(first[1].enumName, "GeometricContinuity");
+  assert.equal(first[1].value, "G0");
+  assert.equal(edges.items[1].parameters[1].value, "G1");
+});
+
+test("a boundary surface writes both profile arrays with their conditions", () => {
+  const feature = buildBoundarySurface({
+    name: "bs",
+    uProfiles: [{ ids: ["JQB"], condition: "MATCH_CURVATURE", magnitude: 2 }],
+    vProfiles: [{ ids: ["JHZ"], condition: "NORMAL_TO_PROFILE" }],
+  });
+  const body = feature.feature as Record<string, any>;
+  const u = body.parameters.find((p: Record<string, any>) => p.parameterId === "uProfilesArray");
+  const item = u.items[0].parameters;
+  assert.deepEqual(item.map((p: Record<string, any>) => p.parameterId), [
+    "uProfileEntities",
+    "uCondition",
+    "uMagnitude",
+    "uReference",
+  ]);
+  assert.equal(item[1].enumName, "BSurfEndDerivativeType");
+  assert.equal(item[1].value, "MATCH_CURVATURE");
+  assert.equal(item[2].expression, "2");
+  assert.deepEqual(item[3].queries[0].deterministicIds, []);
 });

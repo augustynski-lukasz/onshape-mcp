@@ -20,6 +20,8 @@ import {
   buildRevolve,
   buildRevolveAxis,
   buildShell,
+  buildFill,
+  buildBoundarySurface,
   buildWrap,
   buildSplit,
   buildSweep,
@@ -395,6 +397,90 @@ export const featureTools: ToolDef[] = [
           flipAlignment: args.flip_alignment,
           trim: args.trim,
           oppositeDirection: args.opposite_direction,
+        }),
+      ),
+  },
+  {
+    name: "onshape_fill",
+    title: "Fill a hole with a surface",
+    description:
+      "Build a surface over a boundary of edges. Each group of edges carries its own continuity (G0/G1/G2); " +
+      "the groups together must close the hole.",
+    inputSchema: {
+      ...base,
+      name: nameShape("Fill"),
+      edges: z
+        .array(
+          z.object({
+            ids: z.array(z.string().min(1)).min(1).describe("Edge ids for this side of the boundary."),
+            continuity: z.enum(["G0", "G1", "G2"]).optional().describe("Continuity at these edges (default G0)."),
+          }),
+        )
+        .min(1)
+        .describe("Boundary edge groups."),
+      op: z.enum(["new", "add"]).optional().describe("New surface or add to an existing one."),
+      constraint_mode: z.enum(["precise", "sampled"]).optional().describe("How the surface is fitted."),
+      guides: z.array(z.string().min(1)).optional().describe("Guide edge ids."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildFill({
+          name: args.name ?? "Fill",
+          edgeGroups: args.edges.map((group: { ids: string[]; continuity?: "G0" | "G1" | "G2" }) => ({ ids: group.ids, continuity: group.continuity })),
+          operationType: args.op ? (args.op.toUpperCase() as "NEW" | "ADD") : undefined,
+          constraintMode: args.constraint_mode ? (args.constraint_mode.toUpperCase() as "PRECISE" | "SAMPLED") : undefined,
+          guideIds: args.guides,
+        }),
+      ),
+  },
+  {
+    name: "onshape_boundary_surface",
+    title: "Boundary surface",
+    description:
+      "Fit one surface to a four-sided boundary: U profiles in one direction, V profiles in the other, each with its " +
+      "own continuity condition and magnitude. Better behaved than a loose loft for freeform patches.",
+    inputSchema: {
+      ...base,
+      name: nameShape("Boundary surface"),
+      u_profiles: z
+        .array(
+          z.object({
+            ids: z.array(z.string().min(1)).min(1),
+            condition: z.enum(["none", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"]).optional(),
+            magnitude: z.number().optional(),
+          }),
+        )
+        .min(1)
+        .describe("Curves running in the U direction."),
+      v_profiles: z
+        .array(
+          z.object({
+            ids: z.array(z.string().min(1)).min(1),
+            condition: z.enum(["none", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"]).optional(),
+            magnitude: z.number().optional(),
+          }),
+        )
+        .min(1)
+        .describe("Curves running in the V direction."),
+      op: z.enum(["new", "add"]).optional().describe("New surface or add to an existing one."),
+      show_isocurves: z.boolean().optional().describe("Show isocurves (display aid)."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildBoundarySurface({
+          name: args.name ?? "Boundary surface",
+          uProfiles: args.u_profiles.map((p: { ids: string[]; condition?: string; magnitude?: number }) => ({
+            ids: p.ids,
+            condition: p.condition ? (p.condition.toUpperCase() as "NONE" | "NORMAL_TO_PROFILE" | "TANGENT_TO_PROFILE" | "MATCH_TANGENT" | "MATCH_CURVATURE") : undefined,
+            magnitude: p.magnitude,
+          })),
+          vProfiles: args.v_profiles.map((p: { ids: string[]; condition?: string; magnitude?: number }) => ({
+            ids: p.ids,
+            condition: p.condition ? (p.condition.toUpperCase() as "NONE" | "NORMAL_TO_PROFILE" | "TANGENT_TO_PROFILE" | "MATCH_TANGENT" | "MATCH_CURVATURE") : undefined,
+            magnitude: p.magnitude,
+          })),
+          operationType: args.op ? (args.op.toUpperCase() as "NEW" | "ADD") : undefined,
+          showIsocurves: args.show_isocurves,
         }),
       ),
   },
