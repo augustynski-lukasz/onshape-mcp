@@ -12,6 +12,7 @@ import {
   buildDraft,
   buildExtrude,
   buildFillet,
+  buildHelix,
   buildLinearPattern,
   buildLoft,
   buildMirror,
@@ -200,13 +201,31 @@ export const featureTools: ToolDef[] = [
   {
     name: "onshape_sweep",
     title: "Sweep a profile along a path",
-    description: "Sweep the closed regions of one sketch along the edges of another.",
+    description:
+      "Sweep the closed regions of one sketch along the edges of another. twist rotates the profile as it " +
+      "travels — that is how a blade's pitch is modelled without a chain of loft sections.",
     inputSchema: {
       ...base,
       name: nameShape("Sweep"),
       profile: z.string().min(1).describe("Feature id of the profile sketch."),
       path: z.string().min(1).describe("Feature id of the path sketch."),
       op: operationShape,
+      twist_type: z
+        .enum(["turns", "angle", "pitch"])
+        .optional()
+        .describe("Twist input: total revolutions, degrees at the end, or axial distance per revolution."),
+      turns: z.number().optional().describe("Total revolutions, for twist_type=turns (default 1)."),
+      angle: z.number().optional().describe("Degrees at the end of the path, for twist_type=angle."),
+      pitch: z.number().optional().describe(`Axial distance per revolution in ${unitName()}, for twist_type=pitch.`),
+      ccw: z.boolean().optional().describe("Twist counter-clockwise (default true)."),
+      profile_control: z
+        .enum(["none", "keep_orientation", "lock_faces", "lock_direction"])
+        .optional()
+        .describe("How the profile follows the path (default none)."),
+      lock_faces: z.array(z.string()).optional().describe("Face ids for profile_control=lock_faces."),
+      lock_direction: z.array(z.string()).optional().describe("Direction ids for profile_control=lock_direction."),
+      scale: z.number().optional().describe("Scale factor applied along the path."),
+      extend_to_full_path: z.boolean().optional().describe("Extend the sweep to the whole path."),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>
@@ -215,6 +234,73 @@ export const featureTools: ToolDef[] = [
           profileSketchFeatureId: args.profile,
           pathSketchFeatureId: args.path,
           operationType: args.op ?? "NEW",
+          twist: args.twist_type
+            ? {
+                type: args.twist_type.toUpperCase() as "TURNS" | "ANGLE" | "PITCH",
+                turns: args.turns,
+                angle: args.angle,
+                pitch: args.pitch,
+                ccw: args.ccw,
+              }
+            : undefined,
+          profileControl: args.profile_control
+            ? (args.profile_control.toUpperCase() as "NONE" | "KEEP_ORIENTATION" | "LOCK_FACES" | "LOCK_DIRECTION")
+            : undefined,
+          lockFaceIds: args.lock_faces,
+          lockDirectionIds: args.lock_direction,
+          scale: args.scale,
+          extendToFullPath: args.extend_to_full_path,
+        }),
+      ),
+  },
+  {
+    name: "onshape_helix",
+    title: "Helix curve",
+    description:
+      "The native Helix feature: a helix around a cylindrical/conical face, an axis, or a circular edge. " +
+      "Use it as a sweep path or to place blade sections along a pitch line.",
+    inputSchema: {
+      ...base,
+      name: nameShape("Helix"),
+      axis_type: z
+        .enum(["surface", "axis", "circle"])
+        .optional()
+        .describe("What the helix wraps around (default surface: a cylindrical or conical face)."),
+      entities: z.array(z.string()).describe("Face ids (surface), axis ids (axis) or edge ids (circle)."),
+      entity_query: z.string().optional().describe("FeatureScript query instead of explicit ids."),
+      path_type: z
+        .enum(["turns", "pitch", "turns_pitch"])
+        .optional()
+        .describe("How the helix is specified (default turns)."),
+      start_type: z.enum(["start_angle", "start_point"]).optional().describe("Start condition (default start_angle)."),
+      start_angle: z.number().optional().describe("Start angle in degrees."),
+      start_point: z.array(z.string()).optional().describe("Vertex ids for start_type=start_point."),
+      end_type: z.enum(["height", "end_point"]).optional().describe("End condition (default height)."),
+      height: z.number().optional().describe(`Helix height in ${unitName()} (default ${unitDefault(25, 1)}).`),
+      end_point: z.array(z.string()).optional().describe("Vertex ids for end_type=end_point."),
+      revolutions: z.number().optional().describe("Number of turns (default 4)."),
+      pitch: z.number().optional().describe(`Axial distance per revolution in ${unitName()}.`),
+      handedness: z.enum(["cw", "ccw"]).optional().describe("Turn direction (default cw)."),
+      opposite_direction: z.boolean().optional().describe("Flip the helix direction."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildHelix({
+          name: args.name ?? "Helix",
+          axisType: args.axis_type ? (args.axis_type.toUpperCase() as "SURFACE" | "AXIS" | "CIRCLE") : undefined,
+          entityIds: args.entities,
+          entityQuery: args.entity_query,
+          pathType: args.path_type ? (args.path_type.toUpperCase() as "TURNS" | "PITCH" | "TURNS_PITCH") : undefined,
+          startType: args.start_type ? (args.start_type.toUpperCase() as "START_ANGLE" | "START_POINT") : undefined,
+          startAngle: args.start_angle,
+          startPointIds: args.start_point,
+          endType: args.end_type ? (args.end_type.toUpperCase() as "HEIGHT" | "END_POINT") : undefined,
+          height: args.height,
+          endPointIds: args.end_point,
+          revolutions: args.revolutions,
+          pitch: args.pitch,
+          handedness: args.handedness ? (args.handedness.toUpperCase() as "CW" | "CCW") : undefined,
+          oppositeDirection: args.opposite_direction,
         }),
       ),
   },

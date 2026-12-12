@@ -151,18 +151,109 @@ export function buildSweep(input: {
   profileSketchFeatureId: string;
   pathSketchFeatureId: string;
   operationType: string;
+  /** Twist the profile as it travels: TURNS (total revolutions), ANGLE (degrees at the end) or
+   *  PITCH (axial distance per revolution). Parameter ids read from the sweep feature spec. */
+  twist?: { type: "TURNS" | "ANGLE" | "PITCH"; turns?: number; angle?: number; pitch?: number; ccw?: boolean };
+  profileControl?: "NONE" | "KEEP_ORIENTATION" | "LOCK_FACES" | "LOCK_DIRECTION";
+  lockFaceIds?: string[];
+  lockDirectionIds?: string[];
+  scale?: number;
+  extendToFullPath?: boolean;
+  trimEnds?: boolean;
 }): Feature {
-  return featureCall("sweep", input.name, [
+  const params: Feature[] = [
     pEnum("bodyType", "ExtendedToolBodyType", "SOLID"),
     pEnum("operationType", "NewBodyOperationType", input.operationType),
     pSketchRegion("profiles", input.profileSketchFeatureId),
     pSketchEdges("path", input.pathSketchFeatureId),
-    pEnum("profileControl", "ProfileControlMode", "NONE"),
-    pBool("hasTwist", false),
-    pBool("hasScale", false),
-    pBool("trimEnds", true),
+    pEnum("profileControl", "ProfileControlMode", input.profileControl ?? "NONE"),
+    pBool("hasTwist", Boolean(input.twist)),
+  ];
+  if (input.twist) {
+    params.push(
+      pEnum("twistType", "SweepTwistType", input.twist.type),
+      pQuantity("turns", input.twist.turns ?? 1, "", {}),
+      pQuantity("angle", input.twist.angle ?? 0, "deg", {}),
+      pQuantity("pitch", input.twist.pitch ?? unitDefault(25, 1), unitWord(), {}),
+      pBool("ccw", input.twist.ccw ?? true),
+    );
+  }
+  if (input.profileControl === "LOCK_FACES" && input.lockFaceIds?.length) {
+    params.push(pQuery("lockFaces", { deterministicIds: input.lockFaceIds }));
+  }
+  if (input.profileControl === "LOCK_DIRECTION" && input.lockDirectionIds?.length) {
+    params.push(pQuery("lockDirectionQuery", { deterministicIds: input.lockDirectionIds }));
+  }
+  params.push(pBool("hasScale", input.scale !== undefined));
+  if (input.scale !== undefined) params.push(pQuantity("scaleFactor", input.scale, "", {}));
+  params.push(
+    pBool("extendToFullPath", input.extendToFullPath ?? false),
+    pBool("trimEnds", input.trimEnds ?? true),
     pBool("defaultScope", true),
-  ]);
+  );
+  return featureCall("sweep", input.name, params);
+}
+
+/** Helix around a cylindrical/conical face, an axis, or a circular edge — the native feature, so no
+ *  FeatureScript is needed. Parameter ids and enum options come from `specs/helix.md`. */
+export function buildHelix(input: {
+  name: string;
+  axisType?: "SURFACE" | "AXIS" | "CIRCLE";
+  entityIds?: string[];
+  entityQuery?: string;
+  pathType?: "TURNS" | "PITCH" | "TURNS_PITCH";
+  startType?: "START_ANGLE" | "START_POINT";
+  startAngle?: number;
+  startPointIds?: string[];
+  endType?: "HEIGHT" | "END_POINT";
+  height?: number;
+  endPointIds?: string[];
+  revolutions?: number;
+  pitch?: number;
+  handedness?: "CW" | "CCW";
+  oppositeDirection?: boolean;
+}): Feature {
+  const axisType = input.axisType ?? "SURFACE";
+  const seed = input.entityQuery
+    ? pQuery("entities", { queryString: input.entityQuery })
+    : pQuery("entities", { deterministicIds: input.entityIds ?? [] });
+  const params: Feature[] = [
+    seed,
+    pEnum("axisType", "AxisType", axisType),
+  ];
+  if (axisType === "SURFACE") params.push(seed);
+  if (axisType === "AXIS" && input.entityIds?.length) {
+    params.push(pQuery("axis", { deterministicIds: input.entityIds }));
+  }
+  if (axisType === "CIRCLE" && input.entityIds?.length) {
+    params.push(pQuery("edge", { deterministicIds: input.entityIds }));
+  }
+  params.push(
+    pEnum("pathType", "PathType", input.pathType ?? "TURNS"),
+    pBool("oppositeDirection", input.oppositeDirection ?? false),
+    pEnum("startType", "StartType", input.startType ?? "START_ANGLE"),
+  );
+  if (input.startType === "START_POINT" && input.startPointIds?.length) {
+    params.push(pQuery("startPoint", { deterministicIds: input.startPointIds }));
+  } else {
+    params.push(pQuantity("startAngle", input.startAngle ?? 0, "deg", {}));
+  }
+  params.push(
+    pEnum("endType", "EndType", input.endType ?? "HEIGHT"),
+  );
+  if (input.endType === "END_POINT" && input.endPointIds?.length) {
+    params.push(pQuery("endPoint", { deterministicIds: input.endPointIds }));
+  } else {
+    params.push(
+      pQuantity("height", input.height ?? unitDefault(25, 1), unitWord(), {}),
+      pQuantity("revolutions", input.revolutions ?? 4, "", {}),
+    );
+  }
+  if (input.pathType === "PITCH" || input.pathType === "TURNS_PITCH") {
+    params.push(pQuantity("helicalPitch", input.pitch ?? unitDefault(25, 1), unitWord(), {}));
+  }
+  params.push(pEnum("handedness", "Direction", input.handedness ?? "CW"));
+  return featureCall("helix", input.name, params);
 }
 
 /** Loft through sketch regions in order, which is how a section that changes

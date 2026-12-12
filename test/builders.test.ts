@@ -3,7 +3,7 @@ import "./support/inch-mode.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane } from "../src/builders/features.js";
+import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix } from "../src/builders/features.js";
 import {
   buildCircleSketch,
   buildRectangleSketch,
@@ -596,4 +596,55 @@ test("a circle can carry a radius dimension and an origin tie instead", () => {
   const radiusParam = (body.constraints.find((c: Record<string, any>) => c.constraintType === "RADIUS").parameters as Array<Record<string, any>>)
     .find((p) => p.parameterId === "radiusDisplay");
   assert.equal(radiusParam?.value, "RADIAL");
+});
+
+test("a sweep with twist writes the SweepTwistType parameters", () => {
+  const feature = buildSweep({
+    name: "sweep",
+    profileSketchFeatureId: "p1",
+    pathSketchFeatureId: "p2",
+    operationType: "NEW",
+    twist: { type: "TURNS", turns: 2, ccw: false },
+  });
+  const body = feature.feature as Record<string, any>;
+  const ids = body.parameters.map((p: Record<string, any>) => p.parameterId);
+  assert.ok(ids.includes("hasTwist") && ids.includes("twistType") && ids.includes("turns") && ids.includes("ccw"));
+  assert.equal(body.parameters.find((p: Record<string, any>) => p.parameterId === "hasTwist").value, true);
+  const twistType = body.parameters.find((p: Record<string, any>) => p.parameterId === "twistType");
+  assert.equal(twistType.value, "TURNS");
+  assert.equal(twistType.enumName, "SweepTwistType");
+});
+
+test("a plain sweep leaves twist off", () => {
+  const feature = buildSweep({
+    name: "sweep",
+    profileSketchFeatureId: "p1",
+    pathSketchFeatureId: "p2",
+    operationType: "NEW",
+  });
+  const body = feature.feature as Record<string, any>;
+  assert.equal(body.parameters.find((p: Record<string, any>) => p.parameterId === "hasTwist").value, false);
+  assert.ok(!body.parameters.some((p: Record<string, any>) => p.parameterId === "twistType"));
+});
+
+test("a helix carries the native parameter set", () => {
+  const feature = buildHelix({
+    name: "helix",
+    axisType: "SURFACE",
+    entityIds: ["F1"],
+    pathType: "TURNS",
+    revolutions: 3,
+    height: 40,
+    handedness: "CCW",
+  });
+  const body = feature.feature as Record<string, any>;
+  const params = new Map(body.parameters.map((p: Record<string, any>) => [p.parameterId, p]));
+  assert.equal(body.featureType, "helix");
+  assert.equal((params.get("axisType") as any).value, "SURFACE");
+  assert.equal((params.get("axisType") as any).enumName, "AxisType");
+  assert.equal((params.get("handedness") as any).value, "CCW");
+  assert.equal((params.get("handedness") as any).enumName, "Direction");
+  assert.equal((params.get("pathType") as any).enumName, "PathType");
+  const entities = params.get("entities") as any;
+  assert.equal(entities.queries[0].deterministicIds[0], "F1");
 });

@@ -8,6 +8,7 @@ import type { BodyRef } from "../api/partstudio.js";
 import { isRecord } from "../api/util.js";
 import { addPartStudioFeature, run } from "./feature-helpers.js";
 import { featureWriteResult, type FeatureWriteSummary } from "./feature-results.js";
+import { describeFeature, listFeatureTypes } from "./feature-specs.js";
 import { docWsShape, fail, ok, requireDocWs, requireTarget, targetShape, toolError, validateShape } from "./shapes.js";
 import type { ToolDef } from "./types.js";
 
@@ -67,6 +68,47 @@ export const partStudioTools: ToolDef[] = [
     handler: (args, ctx) => {
       const t = requireTarget(args);
       return run(ctx, () => ctx.api().partStudios.getFeatureSpecs(t.doc, t.ws, t.elem));
+    },
+  },
+  {
+    name: "onshape_describe_feature",
+    title: "Describe one feature's parameters",
+    description:
+      "Compact parameter table for one native feature type (id, type, default, enum options, whether it is " +
+      "conditional), read from the Part Studio feature specs. Use this instead of dumping the whole spec: " +
+      "onshape_list_feature_types shows what can be described.",
+    inputSchema: {
+      ...targetShape,
+      feature: z.string().min(1).describe("Feature type, e.g. sweep, helix, loft, boundarySurface, fill."),
+    },
+    annotations: { readOnlyHint: true },
+    handler: (args, ctx) => {
+      const t = requireTarget(args);
+      return run(ctx, async () => {
+        const specs = await ctx.api().partStudios.getFeatureSpecs(t.doc, t.ws, t.elem);
+        const summary = describeFeature(specs, args.feature);
+        if (!summary) {
+          const known = listFeatureTypes(specs);
+          return fail(
+            `No feature type "${args.feature}" in this Part Studio. Known types: ${known.slice(0, 12).join(", ")}…`,
+          );
+        }
+        return ok(ctx, summary);
+      });
+    },
+  },
+  {
+    name: "onshape_list_feature_types",
+    title: "List native feature types",
+    description: "Every feature type this Part Studio can build, as a sorted list. Pair with onshape_describe_feature.",
+    inputSchema: { ...targetShape },
+    annotations: { readOnlyHint: true },
+    handler: (args, ctx) => {
+      const t = requireTarget(args);
+      return run(ctx, async () => {
+        const specs = await ctx.api().partStudios.getFeatureSpecs(t.doc, t.ws, t.elem);
+        return ok(ctx, { featureTypes: listFeatureTypes(specs) });
+      });
     },
   },
   {
