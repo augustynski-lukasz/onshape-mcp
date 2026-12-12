@@ -648,3 +648,31 @@ test("a helix carries the native parameter set", () => {
   const entities = params.get("entities") as any;
   assert.equal(entities.queries[0].deterministicIds[0], "F1");
 });
+
+test("loft end conditions use the LoftEndDerivativeType enum", () => {
+  const feature = buildLoft({
+    name: "loft",
+    sectionFeatureIds: ["s1", "s2"],
+    startCondition: "TANGENT_TO_PROFILE",
+    endCondition: "TANGENT_TO_PROFILE",
+  });
+  const body = feature.feature as Record<string, any>;
+  const start = body.parameters.find((p: Record<string, any>) => p.parameterId === "startCondition");
+  assert.equal(start.enumName, "LoftEndDerivativeType");
+  assert.equal(start.value, "TANGENT_TO_PROFILE");
+  assert.ok(body.parameters.some((p: Record<string, any>) => p.parameterId === "startMagnitude"));
+});
+
+test("a loft guide item carries all three parameters the spec requires", () => {
+  const feature = buildLoft({ name: "loft", sectionFeatureIds: ["s1", "s2"], guideIds: ["JKF"] });
+  const body = feature.feature as Record<string, any>;
+  assert.equal(body.parameters.find((p: Record<string, any>) => p.parameterId === "addGuides").value, true);
+  const guides = body.parameters.find((p: Record<string, any>) => p.parameterId === "guidesArray");
+  const item = guides.items[0];
+  assert.equal(item.btType, "BTMArrayParameterItem-1843");
+  const ids = item.parameters.map((p: Record<string, any>) => p.parameterId);
+  assert.deepEqual(ids, ["guideEntities", "guideDerivativeType", "guideDerivativeMagnitude"]);
+  const query = item.parameters[0].queries[0];
+  assert.equal(query.btType, "BTMIndividualQuery-138");
+  assert.deepEqual(query.geometryIds, ["JKF"]);
+});

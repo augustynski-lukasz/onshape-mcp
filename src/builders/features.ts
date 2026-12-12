@@ -270,6 +270,16 @@ export function buildLoft(input: {
   operationType?: string;
   bodyType?: string;
   defaultScope?: boolean;
+  /** Guide curves as geometry ids (model edges/curves from onshape_get_body_details). */
+  guideIds?: string[];
+  startCondition?: string;
+  endCondition?: string;
+  startMagnitude?: number;
+  endMagnitude?: number;
+  /** Align the vertices of the sections by hand instead of letting Onshape pair them in order. */
+  matchConnections?: boolean;
+  showIsocurves?: boolean;
+  curveCount?: number;
 }): Feature {
   if (input.sectionFeatureIds.length < 2) {
     throw new Error("A loft needs at least two sketch sections, in order along the loft.");
@@ -293,13 +303,54 @@ export function buildLoft(input: {
       },
     ],
   }));
-  return featureCall("loft", input.name, [
+  const params: Feature[] = [
     pEnum("bodyType", "ExtendedToolBodyType", input.bodyType ?? "SOLID"),
     pEnum("operationType", "NewBodyOperationType", input.operationType ?? "NEW"),
     pEnum("surfaceOperationType", "NewSurfaceOperationType", "NEW"),
     { btType: "BTMParameterArray-2025", parameterId: "sheetProfilesArray", parameterName: "", items },
-    pBool("defaultScope", input.defaultScope ?? true),
-  ]);
+  ];
+  if (input.startCondition && input.startCondition !== "DEFAULT") {
+    params.push(
+      pEnum("startCondition", "LoftEndDerivativeType", input.startCondition),
+      pQuantity("startMagnitude", input.startMagnitude ?? 1, "", {}),
+    );
+  }
+  if (input.endCondition && input.endCondition !== "DEFAULT") {
+    params.push(
+      pEnum("endCondition", "LoftEndDerivativeType", input.endCondition),
+      pQuantity("endMagnitude", input.endMagnitude ?? 1, "", {}),
+    );
+  }
+  if (input.guideIds?.length) {
+    // read back from a working loft: a guide item is a query list under `guideEntities` holding a
+    // plain BTMIndividualQuery over geometry ids, plus its own continuity enum. A sketch-region
+    // query in that slot is rejected with "does not match its feature spec".
+    const guides = input.guideIds.map((geometryId) => ({
+      btType: "BTMArrayParameterItem-1843",
+      parameters: [
+        {
+          btType: "BTMParameterQueryList-148",
+          parameterId: "guideEntities",
+          parameterName: "",
+          queries: [{ btType: "BTMIndividualQuery-138", geometryIds: [geometryId] }],
+        },
+        { btType: "BTMParameterEnum-145", enumName: "LoftGuideDerivativeType", value: "DEFAULT", parameterId: "guideDerivativeType" },
+        // the item carries three parameters; omitting the magnitude fails the whole array
+        { btType: "BTMParameterQuantity-147", expression: "1.0", parameterId: "guideDerivativeMagnitude", isInteger: false },
+      ],
+    }));
+    params.push(
+      pBool("addGuides", true),
+      { btType: "BTMParameterArray-2025", parameterId: "guidesArray", parameterName: "", items: guides },
+      pBool("trimGuidesByProfiles", true),
+    );
+  }
+  params.push(pBool("matchConnections", input.matchConnections ?? false));
+  if (input.showIsocurves) {
+    params.push(pBool("showIsocurves", true), pQuantity("curveCount", input.curveCount ?? 10, "", {}));
+  }
+  params.push(pBool("defaultScope", input.defaultScope ?? true));
+  return featureCall("loft", input.name, params);
 }
 
 export function buildFillet(opts: { name?: string; radius?: number; radiusVariable?: string; filletType?: string } & Selection): Feature {

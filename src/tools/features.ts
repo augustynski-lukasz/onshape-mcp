@@ -96,6 +96,28 @@ export const featureTools: ToolDef[] = [
         .min(2)
         .describe("Feature ids of the sketch sections, in loft order (root first)."),
       op: operationShape,
+      guides: z
+        .array(z.string().min(1))
+        .optional()
+        .describe(
+          "Guide curves as geometry ids (edges or curves from onshape_get_body_details). Each guide must " +
+            "touch every section. Sketch-region guides are not accepted by the loft spec.",
+        ),
+      start_condition: z
+        .enum(["default", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"])
+        .optional()
+        .describe("Condition at the first section (default: default)."),
+      end_condition: z
+        .enum(["default", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"])
+        .optional()
+        .describe("Condition at the last section (default: default)."),
+      start_magnitude: z.number().optional().describe("Strength of the start condition (default 1)."),
+      end_magnitude: z.number().optional().describe("Strength of the end condition (default 1)."),
+      match_connections: z
+        .boolean()
+        .optional()
+        .describe("Pair the sections' vertices explicitly instead of in order — removes unintended twist."),
+      show_isocurves: z.boolean().optional().describe("Show isocurves (a display aid; harmless)."),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>
@@ -103,6 +125,13 @@ export const featureTools: ToolDef[] = [
           name: args.name ?? "Loft",
           sectionFeatureIds: args.sections,
           operationType: args.op ?? "NEW",
+          guideIds: args.guides,
+          startCondition: args.start_condition?.toUpperCase(),
+          endCondition: args.end_condition?.toUpperCase(),
+          startMagnitude: args.start_magnitude,
+          endMagnitude: args.end_magnitude,
+          matchConnections: args.match_connections,
+          showIsocurves: args.show_isocurves,
         }),
       ),
   },

@@ -48,6 +48,19 @@ The raw response is tens of megabytes, so do not read it inline.
 | enum values | from `options` | the only accepted strings | a value outside `options` fails the whole call |
 | quantities | numbers | lengths are converted from `ONSHAPE_LENGTH_UNIT`; angles in degrees | passing a converted value double-converts |
 
+## What the spec does *not* tell you
+
+Two things only a real payload reveals, and both cost a 400 if guessed:
+
+1. **Array item internals.** `specs/loft.md` lists `guidesArray` but not that each item needs
+   `guideEntities` + `guideDerivativeType` + `guideDerivativeMagnitude`. Read a working feature from
+   any public document instead — `GET /api/partstudios/d/{did}/w/{ws}/e/{eid}/features` works for
+   public documents even on a free account, and the forum is full of linked examples. That is how the
+   guide item in `proc-loft-guides-and-conditions.md` was recovered.
+2. **The stored enum name.** The payload's `enumName` is not always the obvious one: the loft's
+   `startCondition` is `LoftEndDerivativeType`, not `LoftStartCondition`. A wrong `enumName` fails
+   with `does not match its feature spec`, the same message as a wrong value.
+
 ## Verify
 
 1. `onshape_list_feature_types` → the type is present.

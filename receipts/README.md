@@ -27,6 +27,7 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 | --- | --- | --- |
 | `ref-shape-encodings.md` | generic | one shape in several encodings: edge count, loft fit, and how well each survives a human edit |
 | `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
+| `proc-loft-guides-and-conditions.md` | generic | guide curves and tangent/normal end conditions on a loft, with the exact guide-item payload |
 | `proc-sweep-twist-and-helix.md` | generic | rotating a profile along a path, and the native helix as a sweep path |
 | `ref-native-feature-specs.md` | generic | read a feature's parameters from the API instead of guessing (`specs/`, `onshape_describe_feature`) |
 | `ref-circle-encoding.md` | generic | how a UI circle is stored (one entity, implicit centre), centre vs three-point input, diameter vs radius |
