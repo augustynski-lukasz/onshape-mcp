@@ -680,28 +680,25 @@ export function buildToolRectangleSketch(input: {
   // A trimmed side is shorter than the rectangle, so dimensioning it as the full width
   // over-constrains the sketch (measured: OVERDEFINED). With fillets the profile is left
   // undimensioned, as the UI leaves it, and dimensions are added by hand afterwards.
-  // Dimensions must describe the entity they are attached to. With fillets the sides are
-  // trimmed, so the dimension is the trimmed length; without fillets it is the full side.
-  // Omitting dimensions entirely leaves the profile free to collapse once a centre anchor
-  // pulls it (measured: bbox.x shrank from 73.1 to 13.52 mm).
-  if (!input.undimensioned && (input.sizeDimensions ?? true)) {
+  // Size dimensions only while the sides are untrimmed. With fillets they deform the profile
+  // (measured: a 73.1 × 49 rectangle solved to 73.1 × 76.04 and a bulging outline), so a filleted
+  // rectangle is left UNDERDEFINED with its geometry given by coordinates and one RADIUS per
+  // corner — everything in it then stays editable, and dimensions can be added by hand in the UI,
+  // which writes their half-spaces itself.
+  if (!input.undimensioned && fillets.length === 0) {
     const width = Math.abs(input.corner2[0] - input.corner1[0]);
     const height = Math.abs(input.corner2[1] - input.corner1[1]);
     constraints.push(
-      pDistance({
+      pDimension({
         id: "rect.width",
-        first: "rect.right",
-        second: "rect.left",
-        halfSpace0: "LEFT",
-        halfSpace1: "RIGHT",
+        constraintType: "LENGTH",
+        target: "rect.bottom",
         expression: input.widthVariable ? `#${input.widthVariable}` : `${width} ${unitWord()}`,
       }),
-      pDistance({
+      pDimension({
         id: "rect.height",
-        first: "rect.top",
-        second: "rect.bottom",
-        halfSpace0: "RIGHT",
-        halfSpace1: "LEFT",
+        constraintType: "LENGTH",
+        target: "rect.right",
         expression: input.heightVariable ? `#${input.heightVariable}` : `${height} ${unitWord()}`,
       }),
     );

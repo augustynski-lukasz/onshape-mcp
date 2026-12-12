@@ -66,12 +66,12 @@ The combination that comes out `WELL_DEFINED` with exact geometry:
 - `HORIZONTAL` on one side, `PERPENDICULAR` between two adjacent sides, `PARALLEL` ×2 —
   adding an explicit `VERTICAL` as well is redundant with those and returns `OVERDEFINED`;
 - per filleted corner: 4 `COINCIDENT` + 2 `TANGENT`, plus one `RADIUS` (and `EQUAL` for repeats);
-- the nominal size as a **`DISTANCE` between opposite sides**, written the way the UI writes it:
-  `localFirst`, `localSecond`, `direction: MINIMUM`, `length`, **`halfSpace0`/`halfSpace1`**
-  (`DimensionHalfSpace`, LEFT/RIGHT), `labelRatio`, `labelDistance`. The half-spaces are the part
-  that matters — they pin which side of each line is measured. Without them the distance is taken
-  between the nearest trimmed endpoints, so a radius change flips the reference and the solver
-  rejects the edit; the dimension then behaves as if it were baked into the geometry;
+- **no size dimensions on a filleted rectangle generated from coordinates.** `DISTANCE` between
+  opposite sides is written by the UI together with two `DimensionHalfSpace` enums which are
+  relative to each line's own direction; reproducing it from a generator distorted the profile
+  (measured: a 73.1 × 49 rectangle solved to 73.1 × 76.04 with a bulging outline). Leave the sketch
+  `UNDERDEFINED` — geometry from coordinates, one `RADIUS` per corner — and let the user add size
+  dimensions in the UI, which writes the half-spaces correctly;
 - **one `RADIUS` per filleted corner.** The UI writes `EQUAL` when radii are equal; keep the separate
   dimensions so either radius can be changed on its own;
 - **no `.middle` point and no `MIDPOINT`** on a filleted rectangle. That is the difference between a
@@ -91,7 +91,7 @@ The combination that comes out `WELL_DEFINED` with exact geometry:
 | `OVERDEFINED` with correct geometry | explicit `VERTICAL`, a second `MIDPOINT`, or a dimension on a trimmed side | keep one orientation anchor per axis and dimension trimmed lengths |
 | geometry collapses after adding an origin tie | no size dimension at all | add the `DISTANCE` dimensions |
 | one radius edits, the other is rejected | `EQUAL` between the arcs | one `RADIUS` per fillet |
-| every radius edit rejected although the sketch looks fully dimensioned | `DISTANCE` without `halfSpace0`/`halfSpace1` | emit the two `DimensionHalfSpace` enums |
+| outline bulges / height grows after adding size dimensions | `DISTANCE` written without the UI's half-space enums, which are relative to each line's direction | drop the size dimensions and let the UI add them, or reverse the line directions to match the UI |
 
 ## Reference run
 
