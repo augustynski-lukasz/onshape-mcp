@@ -27,6 +27,7 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 | --- | --- | --- |
 | `ref-shape-encodings.md` | generic | one shape in several encodings: edge count, loft fit, and how well each survives a human edit |
 | `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
+| `ref-sketch-fillet-encoding.md` | specific | the stored form of a UI Sketch fillet: visualSharp point, trimmed lines, tangent + radius relations |
 | `ref-loft-section-rules.md` | generic | the measured rules for what a multi-section loft accepts |
 | `ref-hub-clearance.md` | specific | the z-extent formula that keeps a blade inside a hub of given thickness |
 | `ref-api-rate-limits.md` | specific | the three counters, the headers, and the `curl` that reads them |
