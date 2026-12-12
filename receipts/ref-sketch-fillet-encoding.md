@@ -4,7 +4,7 @@ layer: ref
 applies_to: specific: emulating a Sketch fillet (rounded corner) in a payload
 tools: none — this is the stored form, read back from a UI-made sketch
 requires: nothing
-depends_on: —
+depends_on: ref-pin-a-sketch
 
 Read back from a rectangle with two filleted corners made in the Onshape UI. A fillet is **not** an
 arc replacing a corner: the corner keeps a point, the lines are trimmed, and the arc arrives with six
@@ -78,6 +78,9 @@ The combination that comes out `WELL_DEFINED` with exact geometry:
   such a sketch solves `WELL_DEFINED` at 73.1 × 49 exactly, but a later radius change lets the
   solver mirror the loop (the fillet reappeared at the opposite corner, coordinates read back), so
   the point dimensions alone do not pin which side each line occupies;
+- if the rectangle must also be fully dimensioned, **pin it first** (`ref-pin-a-sketch`, technique B):
+  signed distances from the origin remove both the translation and the mirrored solution, which a
+  point-to-point dimension leaves open;
 - **one `RADIUS` per filleted corner.** The UI writes `EQUAL` when radii are equal; keep the separate
   dimensions so either radius can be changed on its own;
 - **no `.middle` point and no `MIDPOINT`** on a filleted rectangle. That is the difference between a
@@ -97,6 +100,7 @@ The combination that comes out `WELL_DEFINED` with exact geometry:
 | `OVERDEFINED` with correct geometry | explicit `VERTICAL`, a second `MIDPOINT`, or a dimension on a trimmed side | keep one orientation anchor per axis and dimension trimmed lengths |
 | geometry collapses after adding an origin tie | no size dimension at all | add the `DISTANCE` dimensions |
 | one radius edits, the other is rejected | `EQUAL` between the arcs | one `RADIUS` per fillet |
+| profile jumps, or a fillet reappears at the opposite corner, after a radius change | the sketch never gave up its position (or its handedness) | `ref-pin-a-sketch`: anchor a corner to the origin, or add signed distances from it |
 | outline bulges / height grows after adding size dimensions | `DISTANCE` written without the UI's half-space enums, which are relative to each line's direction | drop the size dimensions and let the UI add them, or reverse the line directions to match the UI |
 
 ## Reference run
