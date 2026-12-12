@@ -105,6 +105,26 @@ or `{"ok": false, "error": …, "detail": …}`.
 
 Worth knowing:
 
+- **`create_sketch` draws curves, not just polylines.** Entities: `line`, `circle`,
+  `rectangle`, `arc`, `ellipse` (and elliptical arc via `start_angle`/`end_angle`,
+  with `rotation` and `minor_radius`), `conic` (three points plus `rho`: below 0.5
+  elliptic, 0.5 parabolic, above 0.5 hyperbolic), `bezier` and `bspline`
+  (control points, optional `degree`/`knots`), `point`, and `spline` (interpolated
+  through points). Each maps to its Onshape primitive — `BTCurveGeometryEllipse-1189`,
+  `-Conic-2284`, `-ControlPointSpline-2197` with `isBezier`, `-Spline-118`,
+  `BTMSketchPoint-158` — so a loft sees one edge per curve instead of a fan of
+  segments. All of them were verified by extruding the profile into a single body.
+- **`create_sketch` also takes geometric relations.** Pass
+  `constraints: [{type: "coincident", first: "e0.end", second: "e1.start"}]`
+  (`coincident`, `parallel`, `perpendicular`, `horizontal`, `vertical`). Curves that
+  merely share coordinates stay separate points, so a profile assembled from two
+  curves needs the coincidence or nothing can be extruded from it.
+- **Interpolated splines are the exception.** The entity is accepted and stored with
+  every field Onshape itself writes (`internalIds`, `geometryIsPeriodic`,
+  `.N.hasInternalHandle`, `splinePointCount`, …), but the sketch comes back
+  OVERDEFINED and forms no region, so nothing can be extruded or lofted from it. The
+  missing piece is the handle/derivative values the UI computes. Use `bezier`,
+  `bspline`, `conic` or arcs instead — those work.
 - **Sketches come dimensioned.** A rectangle sketch is posted with its width and
   height as driving dimensions plus the relations that keep it a rectangle
   (horizontal, vertical, perpendicular, parallel, coincident), so editing a
@@ -204,6 +224,18 @@ These come from Onshape, not from this server:
   and `onshape_get_variables` fall back to `assignVariable` features, which work
   everywhere; `result.route` / `result.source` says which path was taken. Setting
   a name that already has a Variable feature rewrites that feature in place.
+- **Rate limits are per endpoint, and the feature endpoints are the tight ones.**
+  Three separate counters are in play: the annual allocation for the account
+  (2 500 calls on Free, reported by the metadata MCP's `get_api_usage`), a
+  per-endpoint request window, and the read/write split inside `/features`.
+  Measured on a Free account: `GET /features` allows roughly **100 calls per
+  window** (the window is about a day, and `Retry-After` said 69 905 s), while a
+  whole propeller build — dozens of `POST /features` — went through without a
+  single 429. `X-Rate-Limit-Remaining` on every response says how much of the
+  current endpoint's budget is left, and a 429 carries `Retry-After`. Practical
+  rule: build freely, and spend reads (`validate: true`, `get_features`) as if
+  you had a hundred a day — a `429` was retried by the server under the hood and
+  looked like a hang. Note that 4xx responses do not consume the annual quota.
 
 ## Development
 
