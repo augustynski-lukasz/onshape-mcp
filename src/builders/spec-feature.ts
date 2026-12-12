@@ -58,6 +58,16 @@ function buildParameter(param: ParameterSummary, value: unknown): Feature {
       if (value === "all") {
         return pQuery(param.id, { queryString: "query = qAllModifiableSolidBodies();" }) as Feature;
       }
+      // a plane or other construction entity only resolves through a feature-scoped query;
+      // a bare feature id in the query slot collapses to nothing
+      if (typeof value === "string" && value.startsWith("feature:")) {
+        const fid = value.slice(8);
+        return pQuery(param.id, { queryString: `query = qCreatedBy(id + "${fid}");` }) as Feature;
+      }
+      if (typeof value === "string" && value.startsWith("region:")) {
+        const fid = value.slice(7);
+        return pQuery(param.id, { queryString: `query = qSketchRegion(id + "${fid}");` }) as Feature;
+      }
       if (Array.isArray(value)) {
         const ids = value.map(String);
         const features = ids.filter((id) => id.startsWith("feature:")).map((id) => id.slice(8));

@@ -719,3 +719,20 @@ test("buildFeatureFromSpec rejects unknown ids, bad enum values and array parame
   assert.throws(() => buildFeatureFromSpec({ featureType: "demo", name: "d", values: { kind: "C" }, spec }), /not a value of kind/);
   assert.throws(() => buildFeatureFromSpec({ featureType: "demo", name: "d", values: { items: [] }, spec }), /array parameter/);
 });
+
+test("query values accept feature: and region: prefixes", () => {
+  const spec = {
+    featureType: "demo",
+    name: "demo",
+    parameters: [
+      { id: "profiles", type: "query", enumName: "", default: "", options: [], required: false, conditional: false, name: "" },
+    ],
+  };
+  const fromFeature = buildFeatureFromSpec({ featureType: "demo", name: "d", values: { profiles: "feature:Fabc_1" }, spec }) as Record<string, any>;
+  const q1 = fromFeature.feature.parameters[0].queries[0];
+  assert.match(q1.queryString, /qCreatedBy\(id \+ "Fabc_1"\)/);
+
+  const fromRegion = buildFeatureFromSpec({ featureType: "demo", name: "d", values: { profiles: "region:Fabc_1" }, spec }) as Record<string, any>;
+  const q2 = fromRegion.feature.parameters[0].queries[0];
+  assert.match(q2.queryString, /qSketchRegion\(id \+ "Fabc_1"\)/);
+});

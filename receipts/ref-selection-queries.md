@@ -67,13 +67,24 @@ The second one is the trap: nothing errors, the feature reports OK, and the geom
 | feature ERROR with a query that looks right | selection includes entities the feature cannot consume (a plane where a face is expected, an open profile where a region is required) | narrow with `EntityType` or pick the entity class the spec names |
 | same call works for one feature and not another | each feature reads queries differently (loft guides vs fillet edges) | read a working payload of that feature from a public document — skeletons are in `ref-feature-payload-skeletons.md` |
 
+## Forms that are verified to work
+
+- **body ids**: `onshape_get_body_details` → `bodies[].id` is the same short id the UI writes
+  (`JHD`); passing it straight into `splitPart.targets` split the body into two.
+- **construction planes**: a bare plane id does nothing; `qCreatedBy(id + "<planeFeatureId>")`
+  works. `onshape_add_spec_feature` accepts the shorthand `"feature:<fid>"`.
+- **sketch regions**: `qSketchRegion(id + "<sketchFeatureId>")`, shorthand `"region:<fid>"` — this
+  only resolves for a *closed* region; an open profile needs `qCreatedBy(…, EntityType.EDGE)`.
+
 ## Reference run
 
 - Loft guide referenced by short id → stored `deterministicIds: []`,
   `qCompressed(… "NOTHING")`; the loft built **unguided**. Referenced as
   `feature:<sketchFeatureId>` → stored `deterministicIds: ["JKB"]` and
   `qCreatedBy(id + "FzbpKXfS3xvEY17_0", EntityType.EDGE)`.
-- `onshape_add_spec_feature` with `parts: "all"` and `profiles: ["feature:<fid>"]` was accepted for a
-  rib (`creationApplied: true`) while the volume stayed 100 000 mm³ — an example of form 3 being
-  needed *and* the feature still requiring a different entity class than TRIED so far. Treat rib as
-  unverified until a build changes its volume.
+- `splitPart` on a 100 × 50 × 40 box (body `JHD`, construction plane mid-box): targets by body id,
+  `tool` as `qCreatedBy(id + "<planeFeatureId>")` → **2 bodies**, volume unchanged at 200 000 mm³
+  (the box divided in half). The same call with the plane's bare id left **1 body**.
+- `rib` with an **open line** profile stayed a no-op in every form tried (`region:`, `feature:` with
+  the profile query) — volume 200 000 mm³ throughout. Treat rib as unverified; the likely missing
+  piece is an open-profile edge query (`qCreatedBy(…, EntityType.EDGE)`), not the body selector.
