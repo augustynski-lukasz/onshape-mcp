@@ -664,7 +664,7 @@ export function buildToolRectangleSketch(input: {
   // trimmed, so the dimension is the trimmed length; without fillets it is the full side.
   // Omitting dimensions entirely leaves the profile free to collapse once a centre anchor
   // pulls it (measured: bbox.x shrank from 73.1 to 13.52 mm).
-  if (!input.undimensioned && (input.sizeDimensions ?? fillets.length === 0)) {
+  if (!input.undimensioned && (input.sizeDimensions ?? true)) {
     const width = Math.abs(input.corner2[0] - input.corner1[0]);
     const height = Math.abs(input.corner2[1] - input.corner1[1]);
     constraints.push(
@@ -683,7 +683,7 @@ export function buildToolRectangleSketch(input: {
     );
   }
 
-  if (input.anchor === "center") {
+  if ((input.anchor ?? (fillets.length ? "corner" : "center")) === "center") {
     const middle: Point2 = [(x1 + x2) / 2, (y1 + y2) / 2];
     entities.push(pointEntity("rect.middle", middle, false));
     constraints.push(

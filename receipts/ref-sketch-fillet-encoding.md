@@ -67,18 +67,15 @@ The combination that comes out `WELL_DEFINED` with exact geometry:
   adding an explicit `VERTICAL` as well is redundant with those and returns `OVERDEFINED`;
 - per filleted corner: 4 `COINCIDENT` + 2 `TANGENT`, plus one `RADIUS` (and `EQUAL` for repeats);
 - the nominal size as a **`DISTANCE` between opposite sides** (`rect.left`↔`rect.right`,
-  `rect.bottom`↔`rect.top`), and **not while fillets are present**: the distance then measures
-  between the nearest trimmed endpoints, so moving one tangency point can flip which endpoints it
-  references and the solver refuses a single-radius edit (measured: with the distance dimensions a
-  one-radius change was rejected; without them the same sketch is `UNDERDEFINED` and the change
-  applies). Do **not** dimension a trimmed side either — its length is `nominal − r₁ − r₂`, the same
-  conflict in a different form;
-- **one `RADIUS` per filleted corner and no `EQUAL`.** The UI writes `EQUAL` when radii are equal,
-  but that makes one of them impossible to edit on its own — the solver refuses the change because
-  the paired radius and the tangency points can no longer be satisfied together;
-- centre anchoring: `.middle` point + **one** `MIDPOINT` + the origin tie. Two `MIDPOINT`
-  relations together with dimensions return `OVERDEFINED`; dropping the dimensions entirely lets
-  the profile collapse (measured: bbox.x fell from 73.1 mm to 13.52 mm).
+  `rect.bottom`↔`rect.top`) — the UI's own filleted rectangle carries exactly these and stays fully
+  editable, so they are not the obstacle;
+- **one `RADIUS` per filleted corner.** The UI writes `EQUAL` when radii are equal; keep the separate
+  dimensions so either radius can be changed on its own;
+- **no `.middle` point and no `MIDPOINT`** on a filleted rectangle. That is the difference between a
+  sketch whose dimensions all move and one that refuses: the UI's corner rectangle carries none, and
+  a centre-anchored variant with them would not accept a single-radius edit (measured);
+- with no fillets a centre anchor (`.middle` + one `MIDPOINT` + origin tie) is fine and gives
+  `WELL_DEFINED`; with fillets, default to the corner anchor instead.
 
 ## Failure modes
 
