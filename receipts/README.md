@@ -25,6 +25,7 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 
 | File | Scope | Holds |
 | --- | --- | --- |
+| `ref-shape-encodings.md` | generic | one shape in several encodings: edge count, loft fit, and how well each survives a human edit |
 | `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
 | `ref-loft-section-rules.md` | generic | the measured rules for what a multi-section loft accepts |
 | `ref-hub-clearance.md` | specific | the z-extent formula that keeps a blade inside a hub of given thickness |
@@ -53,6 +54,9 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 3. **Failure-aware.** Symptom → cause → fix for the failures that actually occur here; most mistakes
    return no error at all and simply produce `bodies: 0`.
 4. **Single layer.** If a section starts explaining another layer, move it down and link.
-5. **English, imperative.** Tool and parameter names verbatim.
+5. **Editability counts.** Choose an encoding that a human can still change in the UI — dimensions and
+   relations before baked coordinates (`ref-shape-encodings.md`). A build that only the generator can
+   modify is a failed build.
+6. **English, imperative.** Tool and parameter names verbatim.
 
 `_TEMPLATE.md` carries the required skeleton.

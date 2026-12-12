@@ -4,7 +4,7 @@ layer: proc
 applies_to: generic
 tools: onshape_offset_plane, onshape_create_sketch, onshape_extrude, onshape_get_sketch_info, onshape_measure
 requires: Part Studio element id (`elem`); optional target plane
-depends_on: ref-sketch-entity-payloads
+depends_on: ref-shape-encodings, ref-sketch-entity-payloads
 
 ## When to use / not use
 

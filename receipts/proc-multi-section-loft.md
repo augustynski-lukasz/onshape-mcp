@@ -4,7 +4,7 @@ layer: proc
 applies_to: generic
 tools: onshape_offset_plane, onshape_create_sketch, onshape_loft, onshape_measure
 requires: one sketch per station, same Part Studio element
-depends_on: ref-loft-section-rules, proc-closed-profile
+depends_on: ref-shape-encodings, ref-loft-section-rules, proc-closed-profile
 
 ## When to use / not use
 

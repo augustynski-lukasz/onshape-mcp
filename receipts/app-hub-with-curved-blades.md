@@ -5,7 +5,7 @@ applies_to: specific: a hub that must present a planar mounting face (bore + bol
 blades are built from curves and merge into it
 tools: onshape_sketch_circle, onshape_extrude, onshape_offset_plane, onshape_create_sketch, onshape_loft, onshape_circular_pattern, onshape_boolean_union, onshape_fillet, onshape_get_edges, onshape_measure
 requires: arm length, hub diameter `R_hub` and thickness `T_hub`, bore radius, bolt circle radius decided first
-depends_on: ref-hub-clearance, proc-closed-profile, proc-multi-section-loft, proc-radial-pattern
+depends_on: ref-shape-encodings, ref-hub-clearance, proc-closed-profile, proc-multi-section-loft, proc-radial-pattern
 
 ## When to use / not use
 
