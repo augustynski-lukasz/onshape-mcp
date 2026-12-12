@@ -80,8 +80,8 @@ Remaining hypotheses, in order:
 1. `cPlane` `CURVE_POINT` may need **both** the curve and a point on it in `entities`; with only the
    curve it may place the plane away from the path, and a profile that does not touch the path is
    rejected silently;
-2. a **closed** path may need a different sweep configuration (`trimEnds`, `extendToFullPath`, or the
-   `wireProfilesArray` variant for curve-driven sweeps);
+2. a **closed** path may need the `wireProfilesArray` variant for curve-driven sweeps — `trimEnds:
+   false` and `extendToFullPath: true` were both tried and changed nothing;
 3. the sweep may need the path as `BTMIndividualSketchCurveQuery` rather than a plain
    `BTMIndividualQuery` over `qCreatedBy`.
 
@@ -111,3 +111,5 @@ Remaining hypotheses, in order:
   (measure stayed at 196 350 mm³, two bodies).
 - The same with a `PIERCE` from the circle's centre to the curve → identical result, so the relation
   is not the blocker.
+- The same with `trimEnds: false`, and with `trimEnds: false` + `extendToFullPath: true` → identical
+  again: 2 bodies, 196 350 mm³.
