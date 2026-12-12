@@ -1,32 +1,57 @@
-# Receipts — jak coś zrobić
+# Receipts
 
-Krótkie, sprawdzone przepisy na konkretne operacje w Onshape przez to MCP. Każdy plik odpowiada
-na jedno pytanie „jak zrobić X", a nie „jak działa X" — opis teorii zostaje w
-`references/` skilla Hermesa.
+Executable procedures for an agent driving this server. A receipt tells you **which tool to call,
+with which arguments, in what order, and how to prove it worked**. It is not an explanation of how
+Onshape works and not a tutorial.
 
-## Zasady
+## Contract
 
-- **Nazwa pliku**: `kebab-case.md`, czasownik lub rzeczownik-akcja (`flat-hub-curved-blades.md`),
-  bez numeracji i dat.
-- **Jedna recepta = jedna operacja.** Jeśli trzeba dwie, to są dwa pliki i linkują do siebie.
-- **Każda recepta ma sekcję „Sprawdzone"** z liczbami z realnego przebiegu (bryły, bbox, objętość).
-  Recepta bez takiego wyniku jest hipotezą i nie ma prawa tu trafić.
-- **Język**: opis po polsku, identyfikatory, parametry i komendy po angielsku.
-- **Nie kopiuj całych skryptów.** Recepta podaje parametry, kolejność wywołań i pułapki; pełny
-  skrypt budujący leży w `~/bin/` i jest wskazany w nagłówku.
-- Gdy recepta się starzeje, popraw ją zamiast dopisywać „update" na końcu.
+A receipt is valid only if all of these hold:
 
-## Spis
+1. **Executable.** Every step names a tool of this server (`onshape_*`) and the arguments it needs.
+   No "then create a loft" — the call and its argument shape are written out.
+2. **Verifiable.** It ends with predicates you can evaluate (`measure.bodies == 1`, bbox, volume)
+   and a reference run to compare against. A receipt with no numbers is a hypothesis.
+3. **Failure-aware.** It lists symptom → cause → fix triples you will actually hit. Silent failures
+   are the norm here: most mistakes return `isError: null` and `bodies: 0`.
+4. **Generic or explicitly specific.** If the procedure applies to a class of parts it must not
+   mention a particular model; if it solves one narrow problem, that is stated in `applies_to`.
+5. **English, imperative.** Tool names, parameter names and identifiers verbatim.
 
-| Plik | Co rozwiązuje |
-| --- | --- |
-| `sketch-profile-from-curves.md` | profil z kilku krzywych, który da się wyextrudować i zloftować |
-| `flat-hub-curved-blades.md` | piasta z płaskimi czołami przy łopatach z krzywych, jedna bryła |
-| `loft-multi-section.md` | wielosekcyjny loft: co przyjmie, a co wywala się bez komunikatu |
-| `two-blades-by-pattern.md` | druga łopata patternem wokół osi zamiast lustra i drugiego loftu |
-| `diagnose-429.md` | 429 na `/features` — rozpoznanie i co dalej |
-| `probe-a-payload.md` | sprawdzenie nieznanego kształtu payloadu bez przebudowy forka |
+## Anatomy
 
-## Szablon
+```
+# <imperative outcome>
 
-`_TEMPLATE.md` w tym katalogu.
+applies_to: generic | specific: <the narrow problem>
+tools: onshape_a, onshape_b
+requires: <preconditions, e.g. an existing Part Studio id>
+
+## When to use / not use
+## Procedure        numbered calls with argument shapes
+## Parameters      name | typical value | effect | failure if wrong
+## Verify          calls + predicates for success
+## Failure modes   symptom | cause | fix
+## Reference run   baseline numbers from a real build
+```
+
+`_TEMPLATE.md` is the copy source.
+
+## Index
+
+| File | Scope | Solves |
+| --- | --- | --- |
+| `sketch-closed-profile.md` | generic | a closed profile built from curves that survives extrude and loft |
+| `loft-multi-section.md` | generic | chaining 3+ sections without a silent empty result |
+| `pattern-a-body-about-an-axis.md` | generic | N instances by rotation instead of mirror + rebuild |
+| `learn-an-entity-encoding.md` | generic | deriving the payload of an unknown sketch entity |
+| `hub-with-planar-faces.md` | specific | a rotating part with a flat mounting flange and curved blades |
+| `diagnose-rate-limit-429.md` | specific | `429 Too many requests` on `/features` |
+
+## Writing a new one
+
+- Start from the working script in `~/bin/`; strip it to the calls that carry the result.
+- Record the failure you actually hit, in the words the API returned.
+- Prefer one hard predicate over three soft observations.
+- If the procedure needs a number you had to derive (a clearance, a z-extent), put the formula in
+  `Parameters`, not in prose.

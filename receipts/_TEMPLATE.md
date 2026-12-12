@@ -1,26 +1,40 @@
-# <Nazwa operacji>
+# <imperative outcome — what exists when this is done>
 
-**Cel**: jedno zdanie — co powstaje po wykonaniu recepty.
+applies_to: generic | specific: <the narrow problem this solves>
+tools: onshape_a, onshape_b
+requires: <ids or state the caller must already have>
 
-**Kiedy używać**: sytuacja, w której ta recepta jest właściwa (i kiedy nie).
+## When to use / not use
 
-## Kolejność wywołań
+- Use when: <observable trigger conditions>
+- Do not use when: <the case that looks similar but needs another receipt — link it>
 
-1. `onshape_<tool>` z parametrami `…`
-2. `onshape_<tool>` z parametrami `…`
-3. …
+## Procedure
 
-## Parametry, które mają znaczenie
+1. `onshape_tool` — arguments:
+   ```json
+   {"doc": "<did>", "ws": "<ws>", "elem": "<eid>", "param": "value"}
+   ```
+   Expect: `<observable result>`.
+2. …
 
-| Parametr | Wartość | Dlaczego |
+## Parameters
+
+| Name | Typical | Effect on result | Failure if wrong |
+| --- | --- | --- | --- |
+|  |  |  |  |
+
+## Verify
+
+`onshape_measure` on the element; success means `result.bodies == 1` and a bbox matching
+`<expected>`. Anything else is a failure even when `isError` is null.
+
+## Failure modes
+
+| Symptom | Cause | Fix |
 | --- | --- | --- |
 |  |  |  |
 
-## Pułapki
+## Reference run
 
-- Co się psuje i jak to rozpoznać (komunikat, `bodies: 0`, itp.).
-
-## Sprawdzone
-
-- Data i przebieg: `<skrypt>` → `<bryły>`, bbox `<…>`, objętość `<…>`.
-- Czym to potwierdzono (`measure`, `shaded_view`, STL).
+`<script or call sequence>`: bodies=<n>, bbox=<x × y × z> mm, volume=<v> mm³.
