@@ -29,6 +29,8 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 | `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
 | `ref-feature-payload-skeletons.md` (tools) | generic | `onshape_split` verified; `onshape_rib`, `onshape_wrap`, `onshape_fill`, `onshape_boundary_surface` built from skeletons, unverified |
 | `ref-3d-curves-and-planes.md` | generic | make a 3D curve, measure it, put a plane on it — sweep along it still open |
+| `app-emboss-with-wrap.md` | app | wrap a flat pattern onto a curved face (ADD/REMOVE); tool built, run still a no-op |
+| `app-ribbed-bracket.md` | app | ribbed bracket with a fallback that avoids the broken `rib` feature |
 | `app-enclosure-shell-and-fillet.md` | app | hollow box: extrude → shell with an open face → outer fillets, volumes checked against the analytic cavity |
 | `proc-spring-from-helix.md` | app | spring: helix as a feature path, profile plane normal to the tangent, carrier body removed |
 | `proc-split-bodies.md` | generic | split a body along a construction plane; targets by body id, tool by feature id |
