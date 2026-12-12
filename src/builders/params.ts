@@ -58,10 +58,16 @@ export function pQuery(
   parameterId: string,
   opts: { deterministicIds?: string[]; queryString?: string; featureId?: string } = {},
 ): Feature {
+  // Both id fields are legal on BTMIndividualQuery and different features read different ones:
+  // a loft guide keeps `geometryIds` while most edge selections honour `deterministicIds`.
+  // Writing the same ids to both is what makes one query work in either place; sending only
+  // deterministicIds let the loft store an empty query that resolves to NOTHING.
+  const ids = opts.deterministicIds ?? [];
   const query: Record<string, unknown> = {
     btType: "BTMIndividualQuery-138",
-    deterministicIds: opts.deterministicIds ?? [],
+    deterministicIds: ids,
   };
+  if (ids.length) query.geometryIds = [...ids];
   if (opts.queryString) {
     query.queryStatement = null;
     query.queryString = opts.queryString;

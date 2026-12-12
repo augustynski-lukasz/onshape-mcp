@@ -28,11 +28,15 @@ depends_on: ref-native-feature-specs
 
 ## Procedure — guides
 
-1. Build the guide as a **model edge or curve**. A sketch region is *not* accepted in the guides slot
-   (`Parameter guidesArray … does not match its feature spec`); the working payload was read back
-   from a public document and takes a plain `BTMIndividualQuery` over geometry ids.
-2. `onshape_get_body_details` → read the guide's `id` (edges and faces both come back with short ids
-   such as `JKF`).
+1. Build the guide as a **sketch curve or model edge**. A sketch region is *not* accepted in the
+   guides slot (`Parameter guidesArray … does not match its feature spec`); the item takes a plain
+   `BTMIndividualQuery`.
+2. **Refer to the guide by its feature, not by a body-details id.** A short id such as `JKF` — even
+   copied into `geometryIds` — is stored as `deterministicIds: []` with
+   `qCompressed(… "NOTHING")`, so the guide list reads back empty and the loft is silently
+   unguided. Pass `feature:<sketchFeatureId>` instead; the stored query then carries a real
+   `deterministicIds` (`["JKB"]`) and `queryString: qCreatedBy(id + "<fid>", EntityType.EDGE)`. Check
+   the read-back before trusting a guided loft.
 3. Loft with `guides`:
    ```json
    {"doc": "<did>", "ws": "<ws>", "elem": "<eid>", "name": "Guided loft",
@@ -55,7 +59,7 @@ depends_on: ref-native-feature-specs
 | --- | --- | --- | --- |
 | `start_condition` / `end_condition` | `tangent_to_profile` | how the surface leaves the first/last section | enum values must match the spec list; the stored enum name is `LoftEndDerivativeType` |
 | `start_magnitude` / `end_magnitude` | 1 | strength of that condition | 0 collapses the effect |
-| `guides` | one id per guide | pulls the surface onto a curve | a guide that misses a section returns an ERROR feature |
+| `guides` | `feature:<id>` | pulls the surface onto a curve | a short geometry id collapses to an empty query; the loft then builds unguided |
 | `match_connections` | false | pairs section vertices explicitly | leaving it off is what lets sections twist |
 
 ## Verify
@@ -73,14 +77,18 @@ depends_on: ref-native-feature-specs
 | `Parameter guidesArray … does not match its feature spec` | guide item missing `guideDerivativeMagnitude`, or a sketch-region query in the guide slot | send all three parameters and a `BTMIndividualQuery` |
 | `Parameter startCondition … does not match` | wrong enum name (`LoftStartCondition` does not exist) | use `LoftEndDerivativeType` |
 | loft twists between similar sections | sections have different vertex counts, or connections unpaired | split a circle into four arcs, or set `match_connections` |
-| feature ERROR with a valid payload | guide does not touch every section | extend or re-place the guide |
+| guide list reads back empty although the call returned OK | guide referenced by a short id | pass `feature:<sketchFeatureId>` |
+| feature ERROR / 0 bodies after the query resolves | guide does not touch every section, or lies outside their planes | extend the guide past both sections |
 
 ## Reference run
 
 - Two circles r20 → r10 on planes 100 mm apart, plain loft → bbox 40 × 100 × 40 mm, volume
   **73 304 mm³** (matches π·100·(400+200+100)/3), 1 body.
 - Same sections with `start_condition`/`end_condition: tangent_to_profile` → **72 270 mm³**, 1 body.
-- Same sections r20 → r20 with a guide edge read from the first loft (`JKF`,
-  `BTCircleDescription-1145`) → `featureStatus: "OK"`, second body 125 664 mm³; total 251 327 mm³.
+- Same sections with `guides: ["JKF"]` (short id) → call accepted, loft built **unguided**: the
+  stored query is `qCompressed(… "NOTHING")` and `deterministicIds` is empty. With
+  `guides: ["feature:<fid>"]` the stored query resolves (`deterministicIds: ["JKB"]`,
+  `qCreatedBy(…, EntityType.EDGE)`); a guided result still needs a guide that actually crosses both
+  sections, which this test geometry did not produce.
 - Before the fix the same guide call returned `HTTP 400 … guidesArray … does not match its feature
   spec` — the missing field was `guideDerivativeMagnitude`.

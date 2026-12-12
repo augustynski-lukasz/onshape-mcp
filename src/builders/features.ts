@@ -332,7 +332,19 @@ export function buildLoft(input: {
           btType: "BTMParameterQueryList-148",
           parameterId: "guideEntities",
           parameterName: "",
-          queries: [{ btType: "BTMIndividualQuery-138", geometryIds: [geometryId] }],
+          // A short id ("JKF") does not resolve here: the stored query collapses to NOTHING and the
+          // guide list reads back empty. A FeatureScript query over the guide's own feature does
+          // resolve, so `feature:<id>` is the form that works; a bare id is kept for completeness.
+          queries: [
+            geometryId.startsWith("feature:")
+              ? {
+                  btType: "BTMIndividualQuery-138",
+                  queryString: `query = qCreatedBy(id + "${geometryId.slice(8)}", EntityType.EDGE);`,
+                  queryStatement: null,
+                  deterministicIds: [],
+                }
+              : { btType: "BTMIndividualQuery-138", geometryIds: [geometryId], queryStatement: null, deterministicIds: [] },
+          ],
         },
         { btType: "BTMParameterEnum-145", enumName: "LoftGuideDerivativeType", value: "DEFAULT", parameterId: "guideDerivativeType" },
         // the item carries three parameters; omitting the magnitude fails the whole array
