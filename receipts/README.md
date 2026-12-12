@@ -28,6 +28,7 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 | `ref-shape-encodings.md` | generic | one shape in several encodings: edge count, loft fit, and how well each survives a human edit |
 | `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
 | `ref-feature-payload-skeletons.md` (tools) | generic | `onshape_split` verified; `onshape_rib`, `onshape_wrap`, `onshape_fill`, `onshape_boundary_surface` built from skeletons, unverified |
+| `ref-3d-curves-and-planes.md` | generic | make a 3D curve, measure it, put a plane on it — sweep along it still open |
 | `proc-spring-from-helix.md` | app | spring: helix as a feature path, profile plane normal to the tangent, carrier body removed |
 | `proc-split-bodies.md` | generic | split a body along a construction plane; targets by body id, tool by feature id |
 | `proc-add-feature-from-values.md` | generic | add any native feature from plain `{parameterId: value}` using the live spec |

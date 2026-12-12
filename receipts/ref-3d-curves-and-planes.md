@@ -1,0 +1,103 @@
+# 3D curves, and planes on them
+
+layer: ref
+applies_to: generic
+tools: onshape_add_spec_feature, onshape_eval_featurescript, onshape_sketch_circle, onshape_sweep, onshape_measure, onshape_get_body_details
+requires: two surfaces that intersect, or two sketches to project
+depends_on: ref-feature-payload-skeletons
+
+## Status
+
+Verified: making a 3D curve, measuring its length, and placing a plane on it.
+**Not** verified: sweeping a profile along that curve — the sweep was accepted and produced no body
+(see "Open gap"). Everything else here is measured.
+
+## When to use / not to use
+
+- Use when: a path cannot be drawn in one sketch — a pipe between two surfaces, a wire that has to
+  follow a face.
+- Do not use when: the path is planar (sketch it) or a helix (`onshape_helix` is simpler).
+
+## Making the curve
+
+**By intersecting two surfaces** — `intersectionCurve`, two plain queries:
+
+```json
+{"feature_type": "intersectionCurve", "name": "isect",
+ "values": {"group1": ["JHC"], "group2": ["JKC"]}}
+```
+
+`group1`/`group2` are face ids from `onshape_get_body_details`. Two cylinders on perpendicular axes
+give a closed 3D curve; a cylinder and a plane give an ellipse.
+
+**By projecting two sketches** — `projectCurves` with `curveProjectionType: TWO_SKETCHES`,
+`sketchEdges1`/`sketchEdges2`, plus `projectionType` (`DIRECTION` or `NORMAL_TO_TARGET`). This is the
+"combine two 2D views into one 3D path" technique, with no extra features needed.
+
+## Measuring it
+
+`onshape_eval_featurescript` takes a **function expression**, and the feature id must be wrapped in
+`makeId` — a bare string fails with `No matching function for qCreatedBy(string, EntityType)`:
+
+```
+function(context is Context, queries) {
+  return evLength(context, {"entities" : qCreatedBy(makeId("<curveFeatureId>"), EntityType.EDGE)});
+}
+```
+
+Expect a length in metres (`0.04944` = 49.44 mm). This is the only way to size a 3D path before
+building on it.
+
+## Planes on the curve
+
+`cPlane` supports the types a sweep needs (`specs/cPlane.md`):
+
+| `cplaneType` | Use |
+| --- | --- |
+| `CURVE_POINT` | plane at a point of a curve, oriented by the curve — the profile plane for a sweep |
+| `TANGENT_PLANE` | plane tangent to a face at a point |
+| `PLANE_POINT`, `LINE_ANGLE`, `LINE_POINT`, `THREE_POINT`, `MID_PLANE` | the rest of the UI's plane menu |
+
+```json
+{"feature_type": "cPlane", "name": "pl-cp",
+ "values": {"cplaneType": "CURVE_POINT",
+            "entities": {"query": "query = qCreatedBy(id + \"<curveFeatureId>\", EntityType.EDGE);"}}}
+```
+
+A sketch created on that plane (`plane_feature: "<cPlaneFeatureId>"`) lands at the curve start.
+
+## Open gap
+
+The sweep along that curve was accepted (`creationApplied: true`) and added no body: after it, the
+measure reported the same two cylinders (196 350 mm³ = π·20²·100 + π·15²·100) and no tube. Likely
+causes, in order to test:
+
+1. the profile is only *on* the plane, not constrained to the curve — the UI asks for a
+   `COINCIDENT`/`PIERCE` relation between the profile and the path before sweeping;
+2. a closed path may need `trimEnds` off or a different profile position;
+3. the plane may sit at the curve start while the sweep expects the profile on the path itself.
+
+## Verify
+
+1. `onshape_get_features` → the curve feature exists and is not ERROR (read it back from the creation
+   response if the features endpoint is slow — it has been unreliable on busy Part Studios).
+2. `onshape_eval_featurescript` with `evLength` → a positive length in metres.
+3. After a sweep: `onshape_measure` → body count **increased** by one. If it did not, the sweep did
+   nothing regardless of its status.
+
+## Failure modes
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `Variable id not found` / `No matching function for qCreatedBy(string, …)` | the eval endpoint has no `id` variable, and the id must be an `Id` | use `makeId("<fid>")` |
+| sweep accepted, no new body | profile not constrained to the path | add `COINCIDENT`/`PIERCE` between profile and curve |
+| `intersectionCurve` ERROR | the two queries are the same face, or faces do not meet | pick faces from different bodies |
+| empty curve | surfaces are tangent, not intersecting | move one body |
+
+## Reference run
+
+- Two cylinders (Ø40 axis Y, Ø30 axis X) → `intersectionCurve` OK, curve length **49.44 mm** measured
+  with `evLength`.
+- `cPlane` `CURVE_POINT` on that curve → OK.
+- Circle Ø6 sketched on that plane, sweep along the curve → accepted, **no body added**
+  (measure stayed at 196 350 mm³, two bodies).
