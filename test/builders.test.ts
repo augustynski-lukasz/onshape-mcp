@@ -676,7 +676,7 @@ test("a loft guide item carries all three parameters the spec requires", () => {
   const query = item.parameters[0].queries[0];
   assert.equal(query.btType, "BTMIndividualQuery-138");
   assert.deepEqual(query.geometryIds, ["JKF"]);
-  assert.equal(query.deterministicIds, undefined, "deterministicIds is dropped by the loft serializer");
+  assert.deepEqual(query.deterministicIds, [], "a short id must not ride in deterministicIds for a guide");
 });
 
 test("buildFeatureFromSpec turns plain values into the parameters the spec asks for", () => {

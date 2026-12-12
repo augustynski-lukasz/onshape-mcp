@@ -30,6 +30,7 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 | `proc-add-feature-from-values.md` | generic | add any native feature from plain `{parameterId: value}` using the live spec |
 | `proc-loft-guides-and-conditions.md` | generic | guide curves and tangent/normal end conditions on a loft, with the exact guide-item payload |
 | `proc-sweep-twist-and-helix.md` | generic | rotating a profile along a path, and the native helix as a sweep path |
+| `ref-selection-queries.md` | generic | why a feature reports OK and changes nothing: the three query encodings and how to read the stored query back |
 | `ref-native-feature-specs.md` | generic | read a feature's parameters from the API instead of guessing (`specs/`, `onshape_describe_feature`) |
 | `ref-circle-encoding.md` | generic | how a UI circle is stored (one entity, implicit centre), centre vs three-point input, diameter vs radius |
 | `ref-pin-a-sketch.md` | generic | keep a sketch from moving or mirroring on later edits: origin anchor, or signed distances from the origin |

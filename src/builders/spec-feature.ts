@@ -53,13 +53,24 @@ function buildParameter(param: ParameterSummary, value: unknown): Feature {
       }
       return pQuantity(param.id, value, isAngle(param) ? "deg" : unitWord(), {}) as Feature;
     case "query": {
+      // "all" and "feature:<id>" cover the two selections a caller almost always wants: every
+      // solid body, and everything one feature created. Neither resolves from a bare id.
+      if (value === "all") {
+        return pQuery(param.id, { queryString: "query = qAllModifiableSolidBodies();" }) as Feature;
+      }
       if (Array.isArray(value)) {
-        return pQuery(param.id, { deterministicIds: value.map(String) }) as Feature;
+        const ids = value.map(String);
+        const features = ids.filter((id) => id.startsWith("feature:")).map((id) => id.slice(8));
+        if (features.length && features.length === ids.length) {
+          const clauses = features.map((fid) => `qCreatedBy(id + "${fid}")`).join(", ");
+          return pQuery(param.id, { queryString: `query = ${clauses};` }) as Feature;
+        }
+        return pQuery(param.id, { deterministicIds: ids }) as Feature;
       }
       if (value && typeof value === "object" && typeof (value as { query?: unknown }).query === "string") {
         return pQuery(param.id, { queryString: String((value as { query: string }).query) }) as Feature;
       }
-      throw new Error(`${param.id} expects an array of ids or {query: "<FeatureScript>"}.`);
+      throw new Error(`${param.id} expects an array of ids, "all", or {query: "<FeatureScript>"}.`);
     }
     case "string":
       return { btType: "BTMParameterString-149", value: String(value), parameterId: param.id };
