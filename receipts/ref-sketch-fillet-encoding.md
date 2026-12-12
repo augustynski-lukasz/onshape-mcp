@@ -66,12 +66,18 @@ The combination that comes out `WELL_DEFINED` with exact geometry:
 - `HORIZONTAL` on one side, `PERPENDICULAR` between two adjacent sides, `PARALLEL` ×2 —
   adding an explicit `VERTICAL` as well is redundant with those and returns `OVERDEFINED`;
 - per filleted corner: 4 `COINCIDENT` + 2 `TANGENT`, plus one `RADIUS` (and `EQUAL` for repeats);
-- **no size dimensions on a filleted rectangle generated from coordinates.** `DISTANCE` between
+- **no size dimensions on a filleted rectangle generated from coordinates** by default. `DISTANCE` between
   opposite sides is written by the UI together with two `DimensionHalfSpace` enums which are
   relative to each line's own direction; reproducing it from a generator distorted the profile
   (measured: a 73.1 × 49 rectangle solved to 73.1 × 76.04 with a bulging outline). Leave the sketch
   `UNDERDEFINED` — geometry from coordinates, one `RADIUS` per corner — and let the user add size
   dimensions in the UI, which writes the half-spaces correctly;
+- when size dimensions are wanted, the UI's own pattern is a `DISTANCE` between two **corner
+  points** — a fillet's `visualSharp`, or the line endpoint where a corner is sharp — because the
+  sharp point sits exactly on the nominal corner, so the distance equals the full side. Measured:
+  such a sketch solves `WELL_DEFINED` at 73.1 × 49 exactly, but a later radius change lets the
+  solver mirror the loop (the fillet reappeared at the opposite corner, coordinates read back), so
+  the point dimensions alone do not pin which side each line occupies;
 - **one `RADIUS` per filleted corner.** The UI writes `EQUAL` when radii are equal; keep the separate
   dimensions so either radius can be changed on its own;
 - **no `.middle` point and no `MIDPOINT`** on a filleted rectangle. That is the difference between a

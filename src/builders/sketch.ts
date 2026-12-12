@@ -303,6 +303,25 @@ export function pDistance(opts: {
   };
 }
 
+/** Distance between two sketch points (a corner and a fillet's visualSharp, say). Points need no
+ *  half-space enums — the measurement is the straight line between them — which is why the UI
+ *  retargets a filleted rectangle's width/height onto corner points instead of writing LENGTH. */
+export function pPointDistance(opts: { id: string; first: string; second: string; expression: string }): Feature {
+  return {
+    btType: "BTMSketchConstraint-2",
+    constraintType: "DISTANCE",
+    entityId: opts.id,
+    parameters: [
+      { btType: "BTMParameterString-149", value: opts.first, parameterId: "localFirst" },
+      { btType: "BTMParameterString-149", value: opts.second, parameterId: "localSecond" },
+      { btType: "BTMParameterEnum-145", value: "MINIMUM", enumName: "DimensionDirection", parameterId: "direction" },
+      { btType: "BTMParameterQuantity-147", expression: opts.expression, parameterId: "length", isInteger: false },
+      { btType: "BTMParameterQuantity-147", expression: "0", parameterId: "labelRatio", isInteger: false },
+      { btType: "BTMParameterQuantity-147", expression: "0", parameterId: "labelDistance", isInteger: false },
+    ],
+  };
+}
+
 /** A driving diameter on a circle entity.
  *
  *  It must be DIAMETER, not RADIUS: measured against a live Part Studio, a RADIUS
@@ -677,31 +696,36 @@ export function buildToolRectangleSketch(input: {
     filletIndex += 1;
   }
 
-  // A trimmed side is shorter than the rectangle, so dimensioning it as the full width
-  // over-constrains the sketch (measured: OVERDEFINED). With fillets the profile is left
-  // undimensioned, as the UI leaves it, and dimensions are added by hand afterwards.
-  // Size dimensions only while the sides are untrimmed. With fillets they deform the profile
-  // (measured: a 73.1 × 49 rectangle solved to 73.1 × 76.04 and a bulging outline), so a filleted
-  // rectangle is left UNDERDEFINED with its geometry given by coordinates and one RADIUS per
-  // corner — everything in it then stays editable, and dimensions can be added by hand in the UI,
-  // which writes their half-spaces itself.
+  // A trimmed side is shorter than the nominal rectangle, so a LENGTH dimension on it, or a
+  // DISTANCE between sides, either over-constrains the sketch or tilts the solve. The UI's own
+  // answer, read back from a filleted rectangle, is to dimension between *corner points*: each
+  // fillet's visualSharp sits exactly on the nominal corner, so the straight distance between two
+  // of them is the full side length and stays valid at any radius (measured: WELL_DEFINED, both
+  // radii editable afterwards).
   if (!input.undimensioned && fillets.length === 0) {
     const width = Math.abs(input.corner2[0] - input.corner1[0]);
     const height = Math.abs(input.corner2[1] - input.corner1[1]);
-    constraints.push(
-      pDimension({
-        id: "rect.width",
-        constraintType: "LENGTH",
-        target: "rect.bottom",
-        expression: input.widthVariable ? `#${input.widthVariable}` : `${width} ${unitWord()}`,
-      }),
-      pDimension({
-        id: "rect.height",
-        constraintType: "LENGTH",
-        target: "rect.right",
-        expression: input.heightVariable ? `#${input.heightVariable}` : `${height} ${unitWord()}`,
-      }),
-    );
+    const widthExpression = input.widthVariable ? `#${input.widthVariable}` : `${width} ${unitWord()}`;
+    const heightExpression = input.heightVariable ? `#${input.heightVariable}` : `${height} ${unitWord()}`;
+    if (fillets.length === 0) {
+      constraints.push(
+        pDimension({ id: "rect.width", constraintType: "LENGTH", target: "rect.bottom", expression: widthExpression }),
+        pDimension({ id: "rect.height", constraintType: "LENGTH", target: "rect.right", expression: heightExpression }),
+      );
+    } else {
+      const cornerPoint = (corner: RectangleCorner): string => {
+        const index = sharpIndex.get(corner);
+        if (index !== undefined) return `fillet.${index}.0.visualSharp`;
+        return corner === "bl" ? "rect.bottom.start"
+          : corner === "br" ? "rect.bottom.end"
+          : corner === "tr" ? "rect.right.end"
+          : "rect.top.end";
+      };
+      constraints.push(
+        pPointDistance({ id: "rect.width", first: cornerPoint("bl"), second: cornerPoint("br"), expression: widthExpression }),
+        pPointDistance({ id: "rect.height", first: cornerPoint("tl"), second: cornerPoint("bl"), expression: heightExpression }),
+      );
+    }
   }
 
   if ((input.anchor ?? (fillets.length ? "corner" : "center")) === "center") {
