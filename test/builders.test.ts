@@ -3,7 +3,7 @@ import "./support/inch-mode.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap, buildFill, buildBoundarySurface } from "../src/builders/features.js";
+import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap, buildFill, buildBoundarySurface, buildConstructionPlane, buildDeleteBodies, buildIntersectionCurve } from "../src/builders/features.js";
 import {
   buildCircleSketch,
   buildRectangleSketch,
@@ -831,4 +831,30 @@ test("a pierce relation points at an external curve feature", () => {
   assert.equal(pierce.parameters[0].value, "e0.center");
   const external = pierce.parameters[1];
   assert.match(external.queries[0].queryString, /qCreatedBy\(id \+ "Fcurve_1", EntityType.EDGE\)/);
+});
+
+test("a construction plane can be a curve point, not just an offset", () => {
+  const feature = buildConstructionPlane({ name: "pl", type: "CURVE_POINT", ids: ["JKC"] });
+  const body = feature.feature as Record<string, any>;
+  const params = new Map(body.parameters.map((p: Record<string, any>) => [p.parameterId, p]));
+  assert.equal(body.featureType, "cPlane");
+  assert.equal((params.get("cplaneType") as any).value, "CURVE_POINT");
+  assert.equal((params.get("cplaneType") as any).enumName, "CPlaneType");
+  assert.deepEqual((params.get("entities") as any).queries[0].deterministicIds, ["JKC"]);
+  assert.ok(params.has("flipNormal") && params.has("width") && params.has("height"));
+});
+
+test("delete bodies and intersection curve carry their queries", () => {
+  const del = buildDeleteBodies({ entityIds: ["JHD"] }).feature as Record<string, any>;
+  assert.equal(del.featureType, "deleteBodies");
+  const entities = del.parameters.find((p: Record<string, any>) => p.parameterId === "entities");
+  assert.deepEqual(entities.queries[0].deterministicIds, ["JHD"]);
+
+  const curve = buildIntersectionCurve({ group1: ["JHC"], group2: ["JKC"] }).feature as Record<string, any>;
+  assert.equal(curve.featureType, "intersectionCurve");
+  const g1 = curve.parameters.find((p: Record<string, any>) => p.parameterId === "group1");
+  const g2 = curve.parameters.find((p: Record<string, any>) => p.parameterId === "group2");
+  assert.deepEqual(g1.queries[0].deterministicIds, ["JHC"]);
+  assert.deepEqual(g2.queries[0].deterministicIds, ["JKC"]);
+  assert.throws(() => buildIntersectionCurve({ group1: [], group2: ["x"] }), /at least one entity/);
 });

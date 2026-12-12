@@ -521,6 +521,70 @@ export function buildBoundarySurface(input: {
   ]);
 }
 
+/** Remove bodies from the studio — the clean-up step after a construction body (a helix carrier, a
+ *  cutting tool) has done its job. */
+export function buildDeleteBodies(input: { name?: string; entityIds?: string[]; queryString?: string }): Feature {
+  const entities = input.queryString
+    ? pQuery("entities", { queryString: input.queryString })
+    : pQuery("entities", { deterministicIds: input.entityIds ?? [] });
+  return featureCall("deleteBodies", input.name ?? "Delete bodies", [
+    pEnum("compositePartOption", "CompositePartDeleteOptions", "DELETE"),
+    entities,
+  ]);
+}
+
+/** A construction plane of any type the UI offers, not just an offset one: `CURVE_POINT` and
+ *  `TANGENT_PLANE` are what a sweep along a 3D curve needs for its profile. */
+export function buildConstructionPlane(input: {
+  name?: string;
+  type:
+    | "OFFSET"
+    | "PLANE_POINT"
+    | "LINE_ANGLE"
+    | "LINE_POINT"
+    | "THREE_POINT"
+    | "MID_PLANE"
+    | "CURVE_POINT"
+    | "TANGENT_PLANE";
+  ids?: string[];
+  query?: string;
+  offset?: number;
+  angle?: number;
+  flipNormal?: boolean;
+  width?: number;
+  height?: number;
+}): Feature {
+  return featureCall("cPlane", input.name ?? "Plane", [
+    input.query ? pQuery("entities", { queryString: input.query }) : pQuery("entities", { deterministicIds: input.ids ?? [] }),
+    pEnum("cplaneType", "CPlaneType", input.type),
+    pQuantity("offset", input.offset ?? 0, unitWord(), {}),
+    pQuantity("angle", input.angle ?? 0, "deg", {}),
+    pBool("oppositeDirection", false),
+    pBool("flipAlignment", false),
+    pBool("flipNormal", input.flipNormal ?? false),
+    pQuantity("width", input.width ?? unitDefault(150, 6), unitWord(), {}),
+    pQuantity("height", input.height ?? unitDefault(150, 6), unitWord(), {}),
+  ]);
+}
+
+/** The 3D curve where two groups of surfaces meet. Feed the result to `onshape_sweep` as
+ *  `path_feature` — that pairing is the pipe/manifold route. */
+export function buildIntersectionCurve(input: {
+  name?: string;
+  group1: string[];
+  group2: string[];
+  approximate?: boolean;
+}): Feature {
+  if (!input.group1.length || !input.group2.length) {
+    throw new Error("An intersection curve needs at least one entity in each group.");
+  }
+  return featureCall("intersectionCurve", input.name ?? "Intersection curve", [
+    pQuery("group1", { deterministicIds: input.group1 }),
+    pQuery("group2", { deterministicIds: input.group2 }),
+    pBool("approximate", input.approximate ?? false),
+  ]);
+}
+
 export function buildFillet(opts: { name?: string; radius?: number; radiusVariable?: string; filletType?: string } & Selection): Feature {
   return featureCall("fillet", opts.name ?? "Fillet", [
     resolveEntityQuery("entities", opts),

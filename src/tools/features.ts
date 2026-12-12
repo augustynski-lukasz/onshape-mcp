@@ -20,6 +20,9 @@ import {
   buildRevolve,
   buildRevolveAxis,
   buildShell,
+  buildConstructionPlane,
+  buildDeleteBodies,
+  buildIntersectionCurve,
   buildFill,
   buildBoundarySurface,
   buildWrap,
@@ -699,6 +702,90 @@ export const featureTools: ToolDef[] = [
           instanceCount: args.count,
           angle: args.angle,
           equalSpacing: args.equal_spacing,
+        }),
+      ),
+  },
+  {
+    name: "onshape_construction_plane",
+    title: "Construction plane (any type)",
+    description:
+      "Create a construction plane the way the UI dialog does — offset, through a point, at an angle to a line, three " +
+      "points, mid-plane, curve point, or tangent to a face. CURVE_POINT and TANGENT_PLANE are what a sweep along a " +
+      "3D curve needs for its profile.",
+    inputSchema: {
+      ...base,
+      name: nameShape("Plane"),
+      type: z
+        .enum(["offset", "plane_point", "line_angle", "line_point", "three_point", "mid_plane", "curve_point", "tangent_plane"])
+        .describe("Plane type."),
+      entities: z.array(z.string()).optional().describe("Ids of the base plane, curve, face or points."),
+      entity_query: z.string().optional().describe("FeatureScript query instead of ids."),
+      offset: z.number().optional().describe(`Offset in ${unitName()} (offset type).`),
+      angle: z.number().optional().describe("Angle in degrees (line_angle type)."),
+      flip_normal: z.boolean().optional().describe("Flip the plane normal."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildConstructionPlane({
+          name: args.name ?? "Plane",
+          type: args.type.toUpperCase() as
+            | "OFFSET"
+            | "PLANE_POINT"
+            | "LINE_ANGLE"
+            | "LINE_POINT"
+            | "THREE_POINT"
+            | "MID_PLANE"
+            | "CURVE_POINT"
+            | "TANGENT_PLANE",
+          ids: args.entities,
+          query: args.entity_query,
+          offset: args.offset,
+          angle: args.angle,
+          flipNormal: args.flip_normal,
+        }),
+      ),
+  },
+  {
+    name: "onshape_intersection_curve",
+    title: "Curve where two surfaces meet",
+    description:
+      "Create the 3D curve of intersection between two groups of faces, then sweep along it (onshape_sweep with " +
+      "path_feature). This is how a pipe that follows a surface is built without any custom feature.",
+    inputSchema: {
+      ...base,
+      name: nameShape("Intersection curve"),
+      group1: z.array(z.string().min(1)).min(1).describe("Face ids that form the first set of surfaces."),
+      group2: z.array(z.string().min(1)).min(1).describe("Face ids that form the second set."),
+      approximate: z.boolean().optional().describe("Approximate the result with a spline."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildIntersectionCurve({
+          name: args.name ?? "Intersection curve",
+          group1: args.group1,
+          group2: args.group2,
+          approximate: args.approximate,
+        }),
+      ),
+  },
+  {
+    name: "onshape_delete_bodies",
+    title: "Delete bodies",
+    description:
+      "Remove bodies from the Part Studio — the clean-up after a construction body (a helix carrier, a trimming tool) " +
+      "has done its job.",
+    inputSchema: {
+      ...base,
+      name: nameShape("Delete bodies"),
+      body_ids: z.array(z.string()).optional().describe("Body ids from onshape_get_body_details."),
+      query: z.string().optional().describe("FeatureScript query instead of ids."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildDeleteBodies({
+          name: args.name ?? "Delete bodies",
+          entityIds: args.body_ids,
+          queryString: args.query,
         }),
       ),
   },
