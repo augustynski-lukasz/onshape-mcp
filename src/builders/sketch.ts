@@ -84,6 +84,160 @@ export function arcEntity(
   };
 }
 
+/** A conic arc: a rational quadratic defined by start, apex (control) and end point plus
+ *  the shape parameter `rho` — below 0.5 the curve is elliptic, 0.5 parabolic, above 0.5
+ *  hyperbolic. Unlike a spline it is an exact primitive, so a profile can be built from a
+ *  couple of them. */
+export function conicEntity(
+  id: string,
+  points: Point2[],
+  rho = 0.5,
+  isConstruction = false,
+): Feature {
+  if (points.length !== 3) throw new Error("A conic needs exactly three points: start, apex, end.");
+  if (!(rho > 0 && rho < 1)) throw new Error("Conic rho must be between 0 and 1 (exclusive).");
+  return {
+    btType: "BTMSketchCurveSegment-155",
+    entityId: id,
+    startPointId: `${id}.start`,
+    endPointId: `${id}.end`,
+    startParam: 0,
+    endParam: 1,
+    geometry: {
+      btType: "BTCurveGeometryConic-2284",
+      points: points.flatMap((point) => [toMeters(point[0]), toMeters(point[1])]),
+      rho,
+    },
+    isConstruction,
+  };
+}
+
+/** A control-point spline, or a Bezier when `isBezier` is set.
+ *
+ *  A Bezier is not a separate geometry: it is this type with degree 3 and the knot vector
+ *  0,0,0,0,1,1,1,1 (no interior knots), which the `isBezier` flag records. Field names come
+ *  from the generated API client: `BTCurveGeometrySpline-118` carries controlPoints (flat),
+ *  controlPointCount, degree, knots, isPeriodic, isRational. */
+export function bsplineEntity(
+  id: string,
+  controlPoints: Point2[],
+  opts: { degree?: number; isBezier?: boolean; isPeriodic?: boolean; knots?: number[]; isConstruction?: boolean } = {},
+): Feature {
+  const degree = opts.degree ?? 3;
+  const isBezier = Boolean(opts.isBezier);
+  if (controlPoints.length < degree + 1) {
+    throw new Error(`A degree ${degree} spline needs at least ${degree + 1} control points.`);
+  }
+  const knotCount = controlPoints.length + degree + 1;
+  const knots = opts.knots ?? (isBezier
+    ? [...Array(degree + 1).fill(0), ...Array(degree + 1).fill(1)]
+    : Array.from({ length: knotCount }, (_, i) => {
+        const inner = knotCount - 2 * (degree + 1);
+        if (i <= degree) return 0;
+        if (i >= degree + 1 + inner) return 1;
+        return (i - degree) / (inner + 1);
+      }));
+  if (knots.length !== knotCount) {
+    throw new Error(`Expected ${knotCount} knots for ${controlPoints.length} control points at degree ${degree}.`);
+  }
+  return {
+    btType: "BTMSketchCurveSegment-155",
+    entityId: id,
+    startPointId: `${id}.start`,
+    endPointId: `${id}.end`,
+    startParam: knots[degree],
+    endParam: knots[controlPoints.length],
+    geometry: {
+      btType: isBezier ? "BTCurveGeometryControlPointSpline-2197" : "BTCurveGeometrySpline-118",
+      isBezier,
+      controlPointCount: controlPoints.length,
+      controlPoints: controlPoints.flatMap((point) => [toMeters(point[0]), toMeters(point[1])]),
+      degree,
+      knots,
+      isPeriodic: Boolean(opts.isPeriodic),
+      isRational: false,
+    },
+    isConstruction: Boolean(opts.isConstruction),
+  };
+}
+
+/** An interpolated spline: the curve passes through every given point, which is
+ *  what a profile wants (control-point splines only pull toward them).
+ *
+ *  A closed profile is sent as a periodic curve — one edge around the whole loop —
+ *  so a loft sees a single edge per section instead of a chain of segments.
+ *  Lengths are boundary units; Onshape stores metres. */
+export function splineEntity(
+  id: string,
+  points: Point2[],
+  opts: { closed?: boolean; isConstruction?: boolean } = {},
+): Feature {
+  const closed = Boolean(opts.closed);
+  if (points.length < (closed ? 3 : 2)) {
+    throw new Error(`A ${closed ? "closed" : "open"} spline needs at least ${closed ? 3 : 2} points.`);
+  }
+  // Shape copied from a spline Onshape itself wrote (sketch reference, feature 5):
+  // one internal id per interpolation point plus the two handles, and an entity-level
+  // parameter set that carries the periodic flag, the point count and a per-point
+  // "has internal handle" boolean. Without those parameters the sketch is accepted but
+  // the profile stays open and nothing can be extruded from it.
+  const internalIds = [
+    ...points.map((_, index) => `${id}.${index}.internal`),
+    `${id}.startHandle`,
+    `${id}.endHandle`,
+  ];
+  const pBool = (parameterId: string, value: boolean): Feature => ({
+    btType: "BTMParameterBoolean-144",
+    parameterId,
+    value,
+  });
+  return {
+    btType: "BTMSketchCurveSegment-155",
+    entityId: id,
+    startPointId: `${id}.start`,
+    endPointId: `${id}.end`,
+    startParam: 0,
+    endParam: 1,
+    internalIds,
+    geometry: {
+      btType: "BTCurveGeometryInterpolatedSpline-116",
+      interpolationPoints: points.flatMap((point) => [toMeters(point[0]), toMeters(point[1])]),
+      isPeriodic: closed,
+    },
+    parameters: [
+      pBool("geometryIsPeriodic", closed),
+      pBool(".hasHandlesInSketch", false),
+      ...points.map((_, index) => pBool(`.${index}.hasInternalHandle`, false)),
+      {
+        btType: "BTMParameterQuantity-147",
+        parameterId: "splinePointParamCount",
+        expression: "0",
+        isInteger: false,
+      },
+      {
+        btType: "BTMParameterQuantity-147",
+        parameterId: "splinePointCount",
+        expression: "0",
+        isInteger: false,
+      },
+    ],
+    isConstruction: Boolean(opts.isConstruction),
+  };
+}
+
+/** A bare sketch point, optionally construction. Useful as a datum or as a
+ *  reference the sketch geometry is dimensioned against. */
+export function pointEntity(id: string, point: Point2, isConstruction = false): Feature {
+  return {
+    btType: "BTMSketchPoint-158",
+    entityId: id,
+    isUserPoint: true,
+    x: toMeters(point[0]),
+    y: toMeters(point[1]),
+    isConstruction,
+  };
+}
+
 /** A driving dimension. Onshape carries dimensions in a sketch's `constraints`
  *  list as BTMSketchConstraint-2 entries, with the value in an `expression`
  *  ("60 mm", "#wall") so it stays parametric. */
@@ -361,7 +515,13 @@ export function buildCircleAxisSketch(input: {
 }
 
 export interface SketchEntitySpec {
-  type: "line" | "circle" | "rectangle" | "arc";
+  type: "line" | "circle" | "rectangle" | "arc" | "spline" | "point" | "ellipse" | "conic" | "bezier" | "bspline";
+  rho?: number;
+  degree?: number;
+  knots?: number[];
+  isPeriodic?: boolean;
+  minorRadius?: number;
+  rotation?: number;
   construction?: boolean;
   start?: unknown;
   end?: unknown;
@@ -371,6 +531,8 @@ export interface SketchEntitySpec {
   corner2?: unknown;
   startAngle?: number;
   endAngle?: number;
+  points?: unknown;
+  closed?: boolean;
 }
 
 /** Free-form sketch from a list of entity specs. */
@@ -379,6 +541,11 @@ export function buildSketchFromEntities(input: {
   plane: string;
   entities: SketchEntitySpec[];
   planeFeatureId?: string;
+  /** Geometric relations between entity points, e.g. {type: "coincident",
+   *  first: "e0.start", second: "e1.end"}. Two curves that merely share coordinates
+   *  are still separate points, so a profile built from several curves needs these
+   *  to close. */
+  constraints?: SketchRelationSpec[];
 }): Feature {
   const out: Feature[] = [];
   input.entities.forEach((entity, index) => {
@@ -406,11 +573,86 @@ export function buildSketchFromEntities(input: {
           ),
         );
         break;
+      case "spline": {
+        const points = (entity.points as unknown[] | undefined) ?? [];
+        if (!points.length) throw new Error("A spline needs a points list.");
+        out.push(
+          splineEntity(id, points.map((point) => parsePoint2(point)), {
+            closed: entity.closed,
+            isConstruction: construction,
+          }),
+        );
+        break;
+      }
+      case "ellipse":
+        out.push(
+          ellipseEntity(id, parsePoint2(entity.center), Number(entity.radius), Number(entity.minorRadius), {
+            rotation: entity.rotation === undefined ? undefined : Number(entity.rotation),
+            startAngle: entity.startAngle === undefined ? undefined : Number(entity.startAngle),
+            endAngle: entity.endAngle === undefined ? undefined : Number(entity.endAngle),
+            isConstruction: construction,
+          }),
+        );
+        break;
+      case "bezier":
+      case "bspline":
+        out.push(
+          bsplineEntity(
+            id,
+            ((entity.points as unknown[] | undefined) ?? []).map((point) => parsePoint2(point)),
+            {
+              degree: entity.degree === undefined ? undefined : Number(entity.degree),
+              isBezier: entity.type === "bezier",
+              isPeriodic: entity.isPeriodic,
+              knots: entity.knots as number[] | undefined,
+              isConstruction: construction,
+            },
+          ),
+        );
+        break;
+      case "conic":
+        out.push(
+          conicEntity(
+            id,
+            ((entity.points as unknown[] | undefined) ?? []).map((point) => parsePoint2(point)),
+            entity.rho === undefined ? 0.5 : Number(entity.rho),
+            construction,
+          ),
+        );
+        break;
+      case "point":
+        out.push(pointEntity(id, parsePoint2(entity.center ?? entity.start), construction));
+        break;
       default:
-        throw new Error(`Unknown sketch entity type '${String(entity.type)}'. Use line, circle, rectangle, or arc.`);
+        throw new Error(
+          `Unknown sketch entity type '${String(entity.type)}'. Use line, circle, rectangle, arc, spline, ellipse, conic, bezier, bspline, or point.`,
+        );
     }
   });
-  return sketchFeature({ ...input, entities: out });
+  const constraints = (input.constraints ?? []).map((relation, index) =>
+    relation.type === "horizontal" || relation.type === "vertical"
+      ? pSingleConstraint({
+          id: `c${index}.${relation.type}`,
+          constraintType: relation.type === "horizontal" ? "HORIZONTAL" : "VERTICAL",
+          target: String(relation.first),
+        })
+      : pPairConstraint({
+          id: `c${index}.${relation.type}`,
+          constraintType:
+            relation.type === "parallel" ? "PARALLEL"
+            : relation.type === "perpendicular" ? "PERPENDICULAR"
+            : "COINCIDENT",
+          first: String(relation.first),
+          second: String(relation.second),
+        }),
+  );
+  return sketchFeature({ ...input, entities: out, constraints });
+}
+
+export interface SketchRelationSpec {
+  type: "coincident" | "parallel" | "perpendicular" | "horizontal" | "vertical";
+  first: string;
+  second?: string;
 }
 
 /** A straight stem joined to a hooked arc — the classic swept-path test case. */
@@ -444,4 +686,54 @@ export function buildCandyCanePathSketch(input: {
     entities.push(arcEntity(`path.hook.${index + 1}`, center, input.hookRadius, start, end));
   }
   return sketchFeature({ name: input.name, plane: input.plane, entities });
+}
+/** An ellipse, or an elliptical arc when startAngle/endAngle are given.
+ *
+ *  Geometry is `BTCurveGeometryEllipse-1189`: `radius` is the **major semi-axis**,
+ *  `minorRadius` the minor one, and `xDir`/`yDir` a unit vector along the major axis
+ *  (which is how the sketch rotates the ellipse). Dimensions for this entity are
+ *  `MAJOR_DIAMETER` / `MINOR_DIAMETER`, not a plain DIAMETER. */
+export function ellipseEntity(
+  id: string,
+  center: Point2,
+  majorRadius: number,
+  minorRadius: number,
+  opts: { rotation?: number; startAngle?: number; endAngle?: number; isConstruction?: boolean } = {},
+): Feature {
+  if (majorRadius <= 0 || minorRadius <= 0) throw new Error("Ellipse radii must be positive.");
+  if (minorRadius > majorRadius) throw new Error("Ellipse minor radius cannot exceed the major one.");
+  const rotation = ((opts.rotation ?? 0) * Math.PI) / 180;
+  const geometry = {
+    btType: "BTCurveGeometryEllipse-1189",
+    radius: toMeters(majorRadius),
+    minorRadius: toMeters(minorRadius),
+    xCenter: toMeters(center[0]),
+    yCenter: toMeters(center[1]),
+    xDir: Math.cos(rotation),
+    yDir: Math.sin(rotation),
+    clockwise: false,
+  };
+  const isArc = opts.startAngle !== undefined || opts.endAngle !== undefined;
+  if (!isArc) {
+    return {
+      btType: "BTMSketchCurve-4",
+      entityId: id,
+      centerId: `${id}.center`,
+      geometry,
+      isConstruction: Boolean(opts.isConstruction),
+    };
+  }
+  const start = ((opts.startAngle ?? 0) * Math.PI) / 180;
+  const end = ((opts.endAngle ?? 360) * Math.PI) / 180;
+  return {
+    btType: "BTMSketchCurveSegment-155",
+    entityId: id,
+    startPointId: `${id}.start`,
+    endPointId: `${id}.end`,
+    centerId: `${id}.center`,
+    startParam: start,
+    endParam: end,
+    geometry,
+    isConstruction: Boolean(opts.isConstruction),
+  };
 }

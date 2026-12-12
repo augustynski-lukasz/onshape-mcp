@@ -151,15 +151,17 @@ export const sketchTools: ToolDef[] = [
     name: "onshape_create_sketch",
     title: "Sketch arbitrary entities",
     description:
-      "Add a sketch from a list of entities: lines, circles, rectangles and arcs. Use this when the single-shape " +
-      "sketch tools cannot express the profile. Close the profile if you intend to extrude it.",
+      "Add a sketch from a list of entities: lines, circles, rectangles, arcs, splines and points. Use this when " +
+      "the single-shape sketch tools cannot express the profile. A closed spline is sent as one periodic curve, so " +
+      "a loft sees a single edge per section instead of a chain of segments — that is what keeps an aerofoil " +
+      "smooth. Close the profile if you intend to extrude it.",
     inputSchema: {
       ...sketchBase,
       name: nameShape("Sketch"),
       entities: z
         .array(
           z.object({
-            type: z.enum(["line", "circle", "rectangle", "arc"]),
+            type: z.enum(["line", "circle", "rectangle", "arc", "spline", "point", "ellipse", "conic", "bezier", "bspline"]),
             construction: z.boolean().optional().describe("Construction geometry: guides the model, makes no region."),
             start: z.any().optional().describe("Line start [x, y]."),
             end: z.any().optional().describe("Line end [x, y]."),
@@ -167,12 +169,45 @@ export const sketchTools: ToolDef[] = [
             radius: z.number().optional().describe(`Circle or arc radius, in ${unitName()}.`),
             corner1: z.any().optional().describe("Rectangle corner [x, y]."),
             corner2: z.any().optional().describe("Opposite rectangle corner [x, y]."),
-            start_angle: z.number().optional().describe("Arc start angle in degrees, counter-clockwise from +X."),
-            end_angle: z.number().optional().describe("Arc end angle in degrees."),
+            start_angle: z.number().optional().describe("Arc or elliptical-arc start angle in degrees, counter-clockwise from +X."),
+            end_angle: z.number().optional().describe("Arc or elliptical-arc end angle in degrees."),
+            minor_radius: z.number().optional().describe(`Ellipse minor semi-axis, in ${unitName()}.`),
+            rotation: z.number().optional().describe("Ellipse major-axis rotation in degrees."),
+            points: z
+              .array(z.any())
+              .optional()
+              .describe(
+                "Spline interpolation points [[x, y], ...] (the curve passes through all of them), or a conic's " +
+                  "three points [start, apex, end].",
+              ),
+            degree: z.number().int().optional().describe("Degree of a bspline (default 3)."),
+            knots: z.array(z.number()).optional().describe("Knot vector for a bspline; defaults are generated."),
+            is_periodic: z.boolean().optional().describe("Closed (periodic) control-point spline."),
+            rho: z
+              .number()
+              .optional()
+              .describe("Conic shape parameter, 0 < rho < 1: <0.5 elliptic, 0.5 parabolic, >0.5 hyperbolic."),
+            closed: z
+              .boolean()
+              .optional()
+              .describe("Close the spline into a periodic curve (needed for a profile you intend to loft or extrude)."),
           }),
         )
         .min(1)
         .describe("Entities making up the sketch."),
+      constraints: z
+        .array(
+          z.object({
+            type: z.enum(["coincident", "parallel", "perpendicular", "horizontal", "vertical"]),
+            first: z.string().describe('First entity point or edge, e.g. "e0.start".'),
+            second: z.string().optional().describe("Second entity point or edge (not used by horizontal/vertical)."),
+          }),
+        )
+        .optional()
+        .describe(
+          "Geometric relations. Curves that merely share coordinates stay separate points, so joining " +
+            "two splines into one closed profile needs coincident relations between their endpoints.",
+        ),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>
@@ -180,10 +215,15 @@ export const sketchTools: ToolDef[] = [
           name: args.name ?? "Sketch",
           plane: args.plane ?? "Front",
           planeFeatureId: args.plane_feature,
+          constraints: args.constraints as never,
           entities: (args.entities as Array<Record<string, any>>).map((entity) => ({
             ...entity,
             startAngle: entity.start_angle,
             endAngle: entity.end_angle,
+            minorRadius: entity.minor_radius,
+            degree: entity.degree,
+            knots: entity.knots,
+            isPeriodic: entity.is_periodic,
           })) as never,
         }),
       ),

@@ -27,6 +27,69 @@ function parameter(feature: Record<string, any>, parameterId: string): Record<st
   return found;
 }
 
+test("a closed spline is one periodic curve with coordinates in metres", () => {
+  const feature = buildSketchFromEntities({
+    name: "profile",
+    plane: "Right",
+    entities: [
+      {
+        type: "spline",
+        closed: true,
+        points: [
+          [0, 0],
+          [25.4, 0],
+          [25.4, 25.4],
+          [0, 25.4],
+        ],
+      },
+    ],
+  });
+  const entity = (feature.feature as Record<string, any>).entities[0];
+  assert.equal(entity.btType, "BTMSketchCurveSegment-155");
+  assert.equal(entity.internalIds.length, 6, "one id per point plus the two handles");
+  const ids = entity.parameters.map((par: Record<string, any>) => par.parameterId);
+  assert.deepEqual(ids.filter((i: string) => !i.includes("hasInternalHandle")).sort(),
+    [".hasHandlesInSketch", "geometryIsPeriodic", "splinePointCount", "splinePointParamCount"]);
+  assert.equal(entity.parameters.length, 2 + 4 + 2, "two booleans, one per point, two counts");
+  assert.equal(entity.geometry.btType, "BTCurveGeometryInterpolatedSpline-116");
+  assert.equal(entity.geometry.isPeriodic, true);
+  assert.equal(entity.geometry.interpolationPoints.length, 8);
+  assert.equal(entity.geometry.interpolationPoints[0], 0);
+  // the suite runs in inch mode, so 25.4 in is 0.64516 m
+  assert.ok(Math.abs(entity.geometry.interpolationPoints[2] - 0.64516) < 1e-12);
+});
+
+test("an open spline is a curve segment and a point stays a sketch point", () => {
+  const feature = buildSketchFromEntities({
+    name: "open",
+    plane: "Front",
+    entities: [
+      { type: "spline", points: [[0, 0], [10, 10]] },
+      { type: "point", center: [5, 5], construction: true },
+    ],
+  });
+  const [spline, point] = (feature.feature as Record<string, any>).entities;
+  assert.equal(spline.btType, "BTMSketchCurveSegment-155");
+  assert.equal(spline.startParam, 0);
+  assert.equal(spline.endParam, 1);
+  assert.equal(spline.geometry.isPeriodic, false);
+  assert.equal(point.btType, "BTMSketchPoint-158");
+  assert.equal(point.isConstruction, true);
+  assert.ok(Math.abs(point.x - 0.127) < 1e-12);
+});
+
+test("a spline needs enough points", () => {
+  assert.throws(
+    () =>
+      buildSketchFromEntities({
+        name: "bad",
+        plane: "Front",
+        entities: [{ type: "spline", closed: true, points: [[0, 0], [1, 1]] }],
+      }),
+    /at least 3 points/,
+  );
+});
+
 test("plane names map to Onshape's deterministic ids", () => {
   assert.equal(planeId("Front"), "JCC");
   assert.equal(planeId("top"), "JDC");
