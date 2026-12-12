@@ -3,7 +3,7 @@ import "./support/inch-mode.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix } from "../src/builders/features.js";
+import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit } from "../src/builders/features.js";
 import {
   buildCircleSketch,
   buildRectangleSketch,
@@ -735,4 +735,22 @@ test("query values accept feature: and region: prefixes", () => {
   const fromRegion = buildFeatureFromSpec({ featureType: "demo", name: "d", values: { profiles: "region:Fabc_1" }, spec }) as Record<string, any>;
   const q2 = fromRegion.feature.parameters[0].queries[0];
   assert.match(q2.queryString, /qSketchRegion\(id \+ "Fabc_1"\)/);
+});
+
+test("a split names its tool by feature and its targets by body id", () => {
+  const feature = buildSplit({
+    name: "split",
+    targetIds: ["JHD"],
+    toolFeature: "Fplane_1",
+    keepBothSides: true,
+  });
+  const body = feature.feature as Record<string, any>;
+  assert.equal(body.featureType, "splitPart");
+  const params = new Map(body.parameters.map((p: Record<string, any>) => [p.parameterId, p]));
+  assert.equal((params.get("splitType") as any).value, "PART");
+  assert.equal((params.get("splitType") as any).enumName, "SplitType");
+  assert.deepEqual((params.get("targets") as any).queries[0].deterministicIds, ["JHD"]);
+  const tool = (params.get("tool") as any).queries[0];
+  assert.match(tool.queryString, /qCreatedBy\(id \+ "Fplane_1"\)/);
+  assert.deepEqual((params.get("faceTools") as any).queries[0].deterministicIds, [], "empty face queries stay present");
 });

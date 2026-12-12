@@ -27,6 +27,7 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 | --- | --- | --- |
 | `ref-shape-encodings.md` | generic | one shape in several encodings: edge count, loft fit, and how well each survives a human edit |
 | `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
+| `proc-split-bodies.md` | generic | split a body along a construction plane; targets by body id, tool by feature id |
 | `proc-add-feature-from-values.md` | generic | add any native feature from plain `{parameterId: value}` using the live spec |
 | `proc-loft-guides-and-conditions.md` | generic | guide curves and tangent/normal end conditions on a loft, with the exact guide-item payload |
 | `proc-sweep-twist-and-helix.md` | generic | rotating a profile along a path, and the native helix as a sweep path |

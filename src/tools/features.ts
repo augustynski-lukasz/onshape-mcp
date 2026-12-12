@@ -20,6 +20,7 @@ import {
   buildRevolve,
   buildRevolveAxis,
   buildShell,
+  buildSplit,
   buildSweep,
   buildThicken,
 } from "../builders/features.js";
@@ -330,6 +331,34 @@ export const featureTools: ToolDef[] = [
           pitch: args.pitch,
           handedness: args.handedness ? (args.handedness.toUpperCase() as "CW" | "CCW") : undefined,
           oppositeDirection: args.opposite_direction,
+        }),
+      ),
+  },
+  {
+    name: "onshape_split",
+    title: "Split bodies with a plane or surface",
+    description:
+      "Split parts along a construction plane (or any surface). Targets are body ids from " +
+      "onshape_get_body_details; the tool is named by the feature that made the plane, because a bare plane id " +
+      "is ignored and the split then does nothing.",
+    inputSchema: {
+      ...base,
+      name: nameShape("Split"),
+      targets: z.array(z.string().min(1)).min(1).describe("Body ids from onshape_get_body_details."),
+      tool_feature: z.string().min(1).describe("Feature id of the plane or surface to split with."),
+      keep_tools: z.boolean().optional().describe("Keep the tool body (default false)."),
+      keep_both_sides: z.boolean().optional().describe("Keep both halves (default true)."),
+      split_type: z.enum(["part", "face"]).optional().describe("Split parts (default) or faces."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildSplit({
+          name: args.name ?? "Split",
+          targetIds: args.targets,
+          toolFeature: args.tool_feature,
+          keepTools: args.keep_tools,
+          keepBothSides: args.keep_both_sides,
+          splitType: args.split_type ? (args.split_type.toUpperCase() as "PART" | "FACE") : undefined,
         }),
       ),
   },

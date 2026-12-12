@@ -365,6 +365,35 @@ export function buildLoft(input: {
   return featureCall("loft", input.name, params);
 }
 
+/** Split parts with a construction plane or surface. Verified: a 100 × 50 × 40 box split by a
+ *  mid-plane becomes two bodies when the tool is referenced through qCreatedBy — a bare plane id
+ *  is silently ignored, which is why `toolFeature` exists as a separate argument. */
+export function buildSplit(input: {
+  name?: string;
+  targetIds: string[];
+  toolFeature?: string;
+  toolIds?: string[];
+  splitType?: "PART" | "FACE";
+  keepTools?: boolean;
+  keepBothSides?: boolean;
+}): Feature {
+  if (!input.toolFeature && !input.toolIds?.length) {
+    throw new Error("Split needs a tool: pass tool_feature (a plane or surface feature) or tool_ids.");
+  }
+  const tool = input.toolFeature
+    ? pQuery("tool", { queryString: `query = qCreatedBy(id + "${input.toolFeature}");` })
+    : pQuery("tool", { deterministicIds: input.toolIds ?? [] });
+  return featureCall("splitPart", input.name ?? "Split", [
+    pEnum("splitType", "SplitType", input.splitType ?? "PART"),
+    pQuery("targets", { deterministicIds: input.targetIds }),
+    pBool("keepTools", input.keepTools ?? false),
+    pBool("keepBothSides", input.keepBothSides ?? true),
+    tool,
+    pQuery("faceTargets", { deterministicIds: [] }),
+    pQuery("faceTools", { deterministicIds: [] }),
+  ]);
+}
+
 export function buildFillet(opts: { name?: string; radius?: number; radiusVariable?: string; filletType?: string } & Selection): Feature {
   return featureCall("fillet", opts.name ?? "Fillet", [
     resolveEntityQuery("entities", opts),
