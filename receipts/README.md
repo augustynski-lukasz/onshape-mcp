@@ -31,6 +31,8 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 | `ref-3d-curves-and-planes.md` | generic | make a 3D curve, measure it, put a plane on it — sweep along it still open |
 | `app-emboss-with-wrap.md` | app | wrap a flat pattern onto a curved face (ADD/REMOVE); tool built, run still a no-op |
 | `app-ribbed-bracket.md` | app | ribbed bracket with a fallback that avoids the broken `rib` feature |
+| `app-threaded-shaft.md` | app | turned shaft with the native `externalThread`, including its standard-branch trap |
+| `app-casting-with-draft.md` | app | draft the walls about a neutral plane, then split for the mould |
 | `app-enclosure-shell-and-fillet.md` | app | hollow box: extrude → shell with an open face → outer fillets, volumes checked against the analytic cavity |
 | `proc-spring-from-helix.md` | app | spring: helix as a feature path, profile plane normal to the tangent, carrier body removed |
 | `proc-split-bodies.md` | generic | split a body along a construction plane; targets by body id, tool by feature id |
