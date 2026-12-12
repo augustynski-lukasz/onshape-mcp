@@ -28,6 +28,24 @@ where noted.
 Dimensions: a circle takes `DIAMETER` (a `RADIUS` constraint comes back OVERDEFINED); an ellipse
 takes `MAJOR_DIAMETER`/`MINOR_DIAMETER`.
 
+## Rectangle variants
+
+Two tools, two different payloads — do not treat them as the same:
+
+| Tool | Entities | Relations it carries |
+| --- | --- | --- |
+| corner-to-corner rectangle | 4 lines `<base>.bottom/.top/.left/.right` | horizontal/vertical, perpendicular, parallel, coincident corners; dimensions are width and height |
+| **center point rectangle** | the same 4 lines **plus `<base>.middle`** (a `BTMSketchPoint`) | the above **plus** `MIDPOINT` (middle ↔ each pair of opposite edge midpoints) **plus** `COINCIDENT` tying `middle` to the sketch origin |
+
+The center-point variant is the one that stays symmetric when edited: the origin coincidence pins the
+centre, and the two `MIDPOINT` relations keep the point between the edges. A corner-to-corner
+rectangle has neither, so resizing it moves one side only.
+
+Emitting it by hand: place `<base>.middle` at the intended centre, add
+`{"type": "coincident", "first": "<base>.middle", "second": "<origin>"}` (the origin is referenced as
+an entity, not by coordinates) and the two `MIDPOINT` relations; otherwise write the four lines
+directly and accept that the rectangle is not tied to the origin.
+
 ## Closing a loop
 
 Entity ids are positional: `e0`, `e1`, …. Endpoints are `eN.start` and `eN.end`.
