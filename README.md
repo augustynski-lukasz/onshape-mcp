@@ -237,6 +237,16 @@ These come from Onshape, not from this server:
   you had a hundred a day — a `429` was retried by the server under the hood and
   looked like a hang. Note that 4xx responses do not consume the annual quota.
 
+## Receipts
+
+`receipts/` holds short, verified procedures for specific jobs — how to build a profile out of
+curves, a hub with flat mounting faces, a multi-section loft, a second blade by pattern, and how
+to tell a rejected payload from an exhausted rate limit. Each one ends with the numbers from a
+real run, so a recipe without a measurement is not accepted there.
+
+Start at [`receipts/README.md`](receipts/README.md); the format is in
+[`receipts/_TEMPLATE.md`](receipts/_TEMPLATE.md).
+
 ## Development
 
 ```bash
