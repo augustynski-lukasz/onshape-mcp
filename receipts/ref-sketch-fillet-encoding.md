@@ -32,10 +32,12 @@ All of them carry `sketchToolType: "FILLET"`.
 | `COINCIDENT` | `filletArc.end` ↔ line B endpoint | arc ends on the other trimmed line |
 | `TANGENT` | line A ↔ `filletArc` | tangency, which is what makes the fillet follow edits |
 | `TANGENT` | line B ↔ `filletArc` | |
-| `RADIUS` | `filletArc`, parameters `length` (expression), `radiusDisplay: "RADIAL"` | driving radius |
+| `RADIUS` | one arc only, parameters `length` (expression), `radiusDisplay: "RADIAL"` | driving radius; the other corners follow via `EQUAL` |
+| `EQUAL` | arc ↔ arc, same radius only | keeps identical fillets identical |
 
-When two corners are filleted with the same radius in one operation the solver adds
-`EQUAL` between the two arcs. A fillet applied to a single corner does not.
+A **radius is written once per unique value**: two corners filleted R13.52 in one gesture produce
+one `RADIUS` on the first arc and `EQUAL` between the two arcs. Two corners with different radii
+produce two `RADIUS` constraints and no `EQUAL`.
 
 ## Consequences
 
@@ -57,5 +59,7 @@ When two corners are filleted with the same radius in one operation the solver a
 ## Reference run
 
 UI rectangle 73.1 × 49.0 mm, two corners filleted R13.52, read back with one `GET /features`:
-9 entities (4 lines, `middle` point, 2 × `visualSharp`, 2 × `filletArc`), 23 constraints, of which
-8 `COINCIDENT`, 4 `TANGENT`, 2 `RADIUS`, 1 `EQUAL`.
+9 entities (4 lines, `middle` point, 2 × `visualSharp`, 2 × `filletArc`), 23 constraints:
+`COINCIDENT` ×11 (8 of them `sketchToolType: FILLET`, one tying `middle` to the origin),
+`TANGENT` ×4, `MIDPOINT` ×2, `PARALLEL` ×2, `RADIUS` ×1, `EQUAL` ×1, `HORIZONTAL` ×1,
+`PERPENDICULAR` ×1.

@@ -30,21 +30,23 @@ takes `MAJOR_DIAMETER`/`MINOR_DIAMETER`.
 
 ## Rectangle variants
 
-Two tools, two different payloads — do not treat them as the same:
+Three tools, three payloads. Measured on three sketches in one document (all with two R13.52 fillets):
 
-| Tool | Entities | Relations it carries |
-| --- | --- | --- |
-| corner-to-corner rectangle | 4 lines `<base>.bottom/.top/.left/.right` | horizontal/vertical, perpendicular, parallel, coincident corners; dimensions are width and height |
-| **center point rectangle** | the same 4 lines **plus `<base>.middle`** (a `BTMSketchPoint`) | the above **plus** `MIDPOINT` (middle ↔ each pair of opposite edge midpoints) **plus** `COINCIDENT` tying `middle` to the sketch origin |
+| Tool | Line entity ids | Extra point | Relations (besides the fillet set) | Anchored to the origin by |
+| --- | --- | --- | --- | --- |
+| Center point rectangle | `.bottom` `.top` `.left` `.right` | `.middle` | `MIDPOINT` ×2, `HORIZONTAL` ×1, `PARALLEL` ×2, `PERPENDICULAR` ×1 | `COINCIDENT` on `.middle`, `externalSecond: null` |
+| Corner rectangle | `.bottom` `.top` `.left` `.right` | — | `HORIZONTAL` ×1, `PARALLEL` ×2, `PERPENDICULAR` ×1 | `COINCIDENT` on a **corner point** (here the fillet's `visualSharp`), `externalSecond: null` |
+| Aligned rectangle | `.first` `.second` `.third` `.fourth` | — | `VERTICAL` ×2 (one with `externalSecond: null`), `PARALLEL` ×2, `PERPENDICULAR` ×1, no `HORIZONTAL` | `VERTICAL` on `.first.start`, `externalSecond: null` |
 
-The center-point variant is the one that stays symmetric when edited: the origin coincidence pins the
-centre, and the two `MIDPOINT` relations keep the point between the edges. A corner-to-corner
-rectangle has neither, so resizing it moves one side only.
+Notes that matter when generating:
 
-Emitting it by hand: place `<base>.middle` at the intended centre, add
-`{"type": "coincident", "first": "<base>.middle", "second": "<origin>"}` (the origin is referenced as
-an entity, not by coordinates) and the two `MIDPOINT` relations; otherwise write the four lines
-directly and accept that the rectangle is not tied to the origin.
+- The origin is referenced as an **entity** (`externalSecond: null` in the parameter list), never as
+  coordinates. Reuse that form or the profile will not be tied to the sketch origin.
+- Only the center-point variant keeps the profile symmetric under a width change; the other two pin a
+  corner instead.
+- The aligned rectangle's first line is the one held vertical, so rotating the profile means rotating
+  the whole constraint set, not just the coordinates.
+- `PARALLEL` ×2 + `PERPENDICULAR` ×1 + one orientation constraint is the minimum every variant carries.
 
 ## Closing a loop
 
