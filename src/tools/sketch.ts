@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { parsePoint2 } from "../builders/params.js";
 import {
+  buildToolRectangleSketch,
   buildCandyCanePathSketch,
   buildCircleAxisSketch,
   buildCircleSketch,
@@ -50,19 +51,52 @@ export const sketchTools: ToolDef[] = [
         .boolean()
         .optional()
         .describe("Leave the rectangle with bare geometry and no dimensions or relations (upstream behaviour)."),
+      anchor: z
+        .enum(["corner", "center"])
+        .optional()
+        .describe(
+          "How the rectangle is tied to the sketch origin. \"center\" adds the .middle point, two MIDPOINT " +
+            "relations and an origin tie, so a width change grows both sides symmetrically (center point " +
+            "rectangle). \"corner\" pins the bottom-left corner (corner rectangle).",
+        ),
+      fillets: z
+        .array(
+          z.object({
+            corner: z.enum(["bl", "br", "tr", "tl"]),
+            radius: z.number().positive().describe(`Fillet radius in ${unitName()}.`),
+          }),
+        )
+        .optional()
+        .describe(
+          "Round the given corners the way the Sketch fillet tool does: lines are trimmed, each corner gets a " +
+            "visualSharp point and an arc, plus TANGENT relations, one RADIUS dimension and EQUAL for the rest.",
+        ),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>
-        buildRectangleSketch({
+        (args.anchor || args.fillets
+          ? buildToolRectangleSketch({
+              name: args.name ?? "Sketch",
+              plane: args.plane ?? "Front",
+              planeFeatureId: args.plane_feature,
+              corner1: parsePoint2(args.corner1),
+              corner2: parsePoint2(args.corner2),
+              anchor: args.anchor,
+              fillets: args.fillets,
+              widthVariable: args.width_variable,
+              heightVariable: args.height_variable,
+              undimensioned: args.undimensioned,
+            })
+          : buildRectangleSketch({
           name: args.name ?? "Sketch",
           plane: args.plane ?? "Front",
           planeFeatureId: args.plane_feature,
           corner1: parsePoint2(args.corner1),
           corner2: parsePoint2(args.corner2),
-          widthVariable: args.width_variable,
-          heightVariable: args.height_variable,
-          undimensioned: args.undimensioned,
-        }),
+              widthVariable: args.width_variable,
+              heightVariable: args.height_variable,
+              undimensioned: args.undimensioned,
+            })),
       ),
   },
   {

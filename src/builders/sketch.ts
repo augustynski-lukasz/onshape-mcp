@@ -465,6 +465,230 @@ export function buildRectangleSketch(input: {
   });
 }
 
+/** Geometric relations a UI tool records as its own: `TANGENT` and `EQUAL` are what a
+ *  Sketch fillet writes, and every generated constraint carries `sketchToolType: "FILLET"`
+ *  so the UI re-opens the Fillet dialog on that arc instead of offering a bare radius. */
+export function pRelation(opts: {
+  id: string;
+  constraintType: "TANGENT" | "EQUAL";
+  first: string;
+  second: string;
+  sketchToolType?: string;
+}): Feature {
+  return {
+    btType: "BTMSketchConstraint-2",
+    constraintType: opts.constraintType,
+    entityId: opts.id,
+    parameters: [
+      { btType: "BTMParameterString-149", value: opts.first, parameterId: "localFirst" },
+      { btType: "BTMParameterString-149", value: opts.second, parameterId: "localSecond" },
+      ...(opts.sketchToolType
+        ? [{ btType: "BTMParameterString-149", value: opts.sketchToolType, parameterId: "sketchToolType" }]
+        : []),
+    ],
+  };
+}
+
+/** Ties an entity to the part origin. Onshape writes this as a coincidence whose second
+ *  side is the external origin reference (`externalSecond`, no local value), which is why a
+ *  profile anchored this way stays centred when a dimension changes. */
+export function pOriginTie(opts: {
+  id: string;
+  constraintType: "COINCIDENT" | "VERTICAL";
+  target: string;
+}): Feature {
+  return {
+    btType: "BTMSketchConstraint-2",
+    constraintType: opts.constraintType,
+    entityId: opts.id,
+    parameters: [
+      { btType: "BTMParameterString-149", value: opts.target, parameterId: "localFirst" },
+      // the origin is referenced as a query on its deterministic id, not as coordinates;
+      // Onshape writes exactly this shape (BTMParameterQueryList + BTMIndividualQuery)
+      {
+        btType: "BTMParameterQueryList-148",
+        parameterId: "externalSecond",
+        queries: [{ btType: "BTMIndividualQuery-138", deterministicIds: ["IB"] }],
+      },
+    ],
+  };
+}
+
+export type RectangleCorner = "bl" | "br" | "tr" | "tl";
+
+/** A rectangle in the form a UI tool writes it, with optional filleted corners.
+ *
+ *  Geometry: four lines trimmed back to the tangency points, one arc and one
+ *  `.visualSharp` point per filleted corner (the point remembers the square corner so the
+ *  fillet can be undone). Constraints: the usual orientation set, `COINCIDENT` on the corners
+ *  that were not filleted, and per filleted corner four `COINCIDENT` plus two `TANGENT`; a
+ *  single `RADIUS` covers the first fillet and `EQUAL` ties the rest when the radii match.
+ *  `anchor: "center"` adds the tool's `.middle` point, two `MIDPOINT` relations and the tie
+ *  to the origin — that is what keeps the rectangle symmetric under a width change. */
+export function buildToolRectangleSketch(input: {
+  name: string;
+  plane: string;
+  corner1: Point2;
+  corner2: Point2;
+  planeFeatureId?: string;
+  anchor?: "corner" | "center";
+  fillets?: Array<{ corner: RectangleCorner; radius: number }>;
+  widthVariable?: string;
+  heightVariable?: string;
+  undimensioned?: boolean;
+}): Feature {
+  const [x1, y1] = [Math.min(input.corner1[0], input.corner2[0]), Math.min(input.corner1[1], input.corner2[1])];
+  const [x2, y2] = [Math.max(input.corner1[0], input.corner2[0]), Math.max(input.corner1[1], input.corner2[1])];
+  if (x1 === x2 || y1 === y2) throw new Error("Rectangle corners must differ in both x and y.");
+
+  const fillets = input.fillets ?? [];
+  const radius = (corner: RectangleCorner): number => fillets.find((f) => f.corner === corner)?.radius ?? 0;
+  const corners: Record<RectangleCorner, Point2> = { bl: [x1, y1], br: [x2, y1], tr: [x2, y2], tl: [x1, y2] };
+
+  // Arc angle ranges, chosen so each arc starts on one adjacent side and ends on the other.
+  // Getting this pairing wrong is silent: the solver simply drags the geometry to satisfy the
+  // coincidences and the bbox comes out a fraction of a millimetre too large.
+  const angles: Record<RectangleCorner, [number, number]> = { bl: [180, 270], br: [270, 360], tr: [0, 90], tl: [90, 180] };
+  const centreOf = (corner: RectangleCorner): Point2 => {
+    const r = radius(corner);
+    const [cx, cy] = corners[corner];
+    return [cx + (corner === "br" || corner === "tr" ? -r : r), cy + (corner === "tl" || corner === "tr" ? -r : r)];
+  };
+  const arcPoint = (corner: RectangleCorner, which: "start" | "end"): Point2 => {
+    const [cx, cy] = centreOf(corner);
+    const r = radius(corner);
+    const [a1, a2] = angles[corner];
+    const deg = which === "start" ? a1 : a2;
+    return [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)];
+  };
+
+  const sides: Array<{ id: string; start: Point2; end: Point2 }> = [
+    { id: "bottom", start: radius("bl") > 0 ? arcPoint("bl", "end") : [x1, y1], end: radius("br") > 0 ? arcPoint("br", "start") : [x2, y1] },
+    { id: "right", start: radius("br") > 0 ? arcPoint("br", "end") : [x2, y1], end: radius("tr") > 0 ? arcPoint("tr", "start") : [x2, y2] },
+    { id: "top", start: radius("tr") > 0 ? arcPoint("tr", "end") : [x2, y2], end: radius("tl") > 0 ? arcPoint("tl", "start") : [x1, y2] },
+    { id: "left", start: radius("tl") > 0 ? arcPoint("tl", "end") : [x1, y2], end: radius("bl") > 0 ? arcPoint("bl", "start") : [x1, y1] },
+  ];
+
+  const entities: Feature[] = sides.map((side) => lineEntity(`rect.${side.id}`, side.start, side.end));
+  const constraints: Feature[] = [
+    pSingleConstraint({ id: "rect.horizontal", constraintType: "HORIZONTAL", target: "rect.bottom" }),
+    pPairConstraint({ id: "rect.perpendicular", constraintType: "PERPENDICULAR", first: "rect.bottom", second: "rect.right" }),
+    pPairConstraint({ id: "rect.parallel.1", constraintType: "PARALLEL", first: "rect.top", second: "rect.bottom" }),
+    pPairConstraint({ id: "rect.parallel.2", constraintType: "PARALLEL", first: "rect.left", second: "rect.right" }),
+  ];
+
+  // which side backs each arc endpoint, and which two sides meet at the corner
+  const attach: Record<RectangleCorner, { startSide: string; endSide: string; lines: [string, string] }> = {
+    bl: { startSide: "rect.left.end", endSide: "rect.bottom.start", lines: ["rect.bottom", "rect.left"] },
+    br: { startSide: "rect.bottom.end", endSide: "rect.right.start", lines: ["rect.bottom", "rect.right"] },
+    tr: { startSide: "rect.right.end", endSide: "rect.top.start", lines: ["rect.right", "rect.top"] },
+    tl: { startSide: "rect.top.end", endSide: "rect.left.start", lines: ["rect.top", "rect.left"] },
+  };
+
+  const sharpIndex = new Map<RectangleCorner, number>();
+  let firstArc: string | null = null;
+  let filletIndex = 0;
+  for (const corner of ["bl", "br", "tr", "tl"] as RectangleCorner[]) {
+    const r = radius(corner);
+    if (r <= 0) {
+      const { startSide, endSide } = attach[corner];
+      constraints.push(pPairConstraint({ id: `rect.corner.${corner}`, constraintType: "COINCIDENT", first: startSide, second: endSide }));
+      continue;
+    }
+    const arc = `fillet.${filletIndex}.0.filletArc`;
+    const sharp = `fillet.${filletIndex}.0.visualSharp`;
+    sharpIndex.set(corner, filletIndex);
+    const fid = `fillet.${filletIndex}`;
+    const [a1, a2] = angles[corner];
+    entities.push(pointEntity(sharp, corners[corner], false));
+    entities.push(arcEntity(arc, centreOf(corner), r, a1, a2));
+    const { startSide, endSide, lines } = attach[corner];
+    const filletRelations: Feature[] = [
+      pPairConstraint({ id: `${fid}.sharpA`, constraintType: "COINCIDENT", first: sharp, second: lines[0] }),
+      pPairConstraint({ id: `${fid}.sharpB`, constraintType: "COINCIDENT", first: sharp, second: lines[1] }),
+      pPairConstraint({ id: `${fid}.arcStart`, constraintType: "COINCIDENT", first: `${arc}.start`, second: startSide }),
+      pPairConstraint({ id: `${fid}.arcEnd`, constraintType: "COINCIDENT", first: `${arc}.end`, second: endSide }),
+      pRelation({ id: `${fid}.tangentA`, constraintType: "TANGENT", first: lines[0], second: arc }),
+      pRelation({ id: `${fid}.tangentB`, constraintType: "TANGENT", first: lines[1], second: arc }),
+    ];
+    for (const c of filletRelations) {
+      (c.parameters as Array<Record<string, unknown>>).push({
+        btType: "BTMParameterString-149",
+        value: "FILLET",
+        parameterId: "sketchToolType",
+      });
+    }
+    constraints.push(...filletRelations);
+
+    if (firstArc === null) {
+      firstArc = arc;
+      constraints.push({
+        btType: "BTMSketchConstraint-2",
+        constraintType: "RADIUS",
+        entityId: `${fid}.radius`,
+        parameters: [
+          { btType: "BTMParameterString-149", value: arc, parameterId: "localFirst" },
+          { btType: "BTMParameterQuantity-147", expression: `${r} ${unitWord()}`, parameterId: "length", isInteger: false },
+          { btType: "BTMParameterEnum-145", value: "RADIAL", enumName: "RadiusDisplay", parameterId: "radiusDisplay" },
+          { btType: "BTMParameterString-149", value: "FILLET", parameterId: "sketchToolType" },
+        ],
+      });
+    } else {
+      constraints.push(
+        pRelation({ id: `${fid}.equal`, constraintType: "EQUAL", first: arc, second: firstArc, sketchToolType: "FILLET" }),
+      );
+    }
+    filletIndex += 1;
+  }
+
+  // A trimmed side is shorter than the rectangle, so dimensioning it as the full width
+  // over-constrains the sketch (measured: OVERDEFINED). With fillets the profile is left
+  // undimensioned, as the UI leaves it, and dimensions are added by hand afterwards.
+  // Dimensions must describe the entity they are attached to. With fillets the sides are
+  // trimmed, so the dimension is the trimmed length; without fillets it is the full side.
+  // Omitting dimensions entirely leaves the profile free to collapse once a centre anchor
+  // pulls it (measured: bbox.x shrank from 73.1 to 13.52 mm).
+  if (!input.undimensioned) {
+    const width = Math.abs(input.corner2[0] - input.corner1[0]);
+    const height = Math.abs(input.corner2[1] - input.corner1[1]);
+    const bottomLength = width - radius("bl") - radius("br");
+    const rightLength = height - radius("br") - radius("tr");
+    constraints.push(
+      pDimension({
+        id: "rect.width",
+        constraintType: "LENGTH",
+        target: "rect.bottom",
+        expression: input.widthVariable ? `#${input.widthVariable}` : `${bottomLength} ${unitWord()}`,
+      }),
+      pDimension({
+        id: "rect.height",
+        constraintType: "LENGTH",
+        target: "rect.right",
+        expression: input.heightVariable ? `#${input.heightVariable}` : `${rightLength} ${unitWord()}`,
+      }),
+    );
+  }
+
+  if (input.anchor === "center") {
+    const middle: Point2 = [(x1 + x2) / 2, (y1 + y2) / 2];
+    entities.push(pointEntity("rect.middle", middle, false));
+    constraints.push(
+      { btType: "BTMSketchConstraint-2", constraintType: "MIDPOINT", entityId: "rect.midpoint.h",
+        parameters: [
+          { btType: "BTMParameterString-149", value: "rect.middle", parameterId: "localMidpoint" },
+          { btType: "BTMParameterString-149", value: "rect.top.end", parameterId: "localEntity1" },
+          { btType: "BTMParameterString-149", value: "rect.bottom.start", parameterId: "localEntity2" },
+        ] },
+      pOriginTie({ id: "rect.origin", constraintType: "COINCIDENT", target: "rect.middle" }),
+    );
+  } else {
+    // corner anchor: pin the first (bottom-left) corner to the origin, as the corner tool does
+    constraints.push(pOriginTie({ id: "rect.origin", constraintType: "COINCIDENT", target: "rect.bottom.start" }));
+  }
+
+  return sketchFeature({ name: input.name, plane: input.plane, planeFeatureId: input.planeFeatureId, entities, constraints });
+}
+
 export function buildCircleSketch(input: {
   name: string;
   plane: string;

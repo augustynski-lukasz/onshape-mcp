@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane } from "../src/builders/features.js";
-import { buildCircleSketch, buildRectangleSketch, buildSketchFromEntities } from "../src/builders/sketch.js";
+import {
+  buildCircleSketch,
+  buildRectangleSketch,
+  buildSketchFromEntities,
+  buildToolRectangleSketch,
+} from "../src/builders/sketch.js";
 import { buildLoft } from "../src/builders/features.js";
 import {
   buildAssemblyMate,
@@ -480,4 +485,58 @@ test("assignVariable writes the expression into the parameter for its type", () 
   assert.equal(parameter(count, "variableType").value, "NUMBER");
   assert.equal(parameter(count, "numberValue").expression, "6");
   assert.equal(parameter(count, "value").expression, "6");
+});
+
+test("a center-anchored rectangle carries the middle point, MIDPOINT relations and an origin tie", () => {
+  const feature = buildToolRectangleSketch({
+    name: "rect",
+    plane: "Top",
+    corner1: [-50, -25],
+    corner2: [50, 25],
+    anchor: "center",
+  });
+  const body = feature.feature as Record<string, any>;
+  const ids = body.entities.map((e: Record<string, any>) => e.entityId);
+  assert.ok(ids.includes("rect.middle"));
+  const types = body.constraints.map((c: Record<string, any>) => c.constraintType);
+  // one MIDPOINT plus the origin tie is enough; a second one over-constrains the sketch
+  assert.equal(types.filter((t: string) => t === "MIDPOINT").length, 1);
+  const origin = body.constraints.find((c: Record<string, any>) =>
+    (c.parameters as Array<Record<string, any>>).some((p) => p.parameterId === "externalSecond"));
+  const external = (origin.parameters as Array<Record<string, any>>).find(
+    (p) => p.parameterId === "externalSecond",
+  ) as Record<string, any>;
+  assert.equal(external.btType, "BTMParameterQueryList-148", "origin is a query, never coordinates");
+  assert.deepEqual(external.queries[0].deterministicIds, ["IB"]);
+  assert.ok(origin, "centre rectangle must be tied to the origin as an external reference");
+  assert.equal(origin.constraintType, "COINCIDENT");
+});
+
+test("a filleted corner is trimmed, keeps a visualSharp point and gets the fillet relations", () => {
+  const feature = buildToolRectangleSketch({
+    name: "rect",
+    plane: "Top",
+    corner1: [0, 0],
+    corner2: [80, 40],
+    anchor: "center",
+    fillets: [
+      { corner: "tr", radius: 10 },
+      { corner: "bl", radius: 10 },
+    ],
+  });
+  const body = feature.feature as Record<string, any>;
+  const ids = body.entities.map((e: Record<string, any>) => e.entityId);
+  assert.ok(ids.includes("fillet.0.0.visualSharp"));
+  assert.ok(ids.includes("fillet.0.0.filletArc"));
+  const bottom = body.entities.find((e: Record<string, any>) => e.entityId === "rect.bottom");
+  // the bottom line starts 10 mm in because that corner is filleted
+  // this suite runs in inch mode, so the 10-unit fillet radius is 0.254 m
+  assert.ok(Math.abs(bottom.geometry.pntX - 0.254) < 1e-9, "bottom line trimmed by the fillet radius");
+  const types = body.constraints.map((c: Record<string, any>) => c.constraintType);
+  assert.equal(types.filter((t: string) => t === "TANGENT").length, 4, "two tangencies per filleted corner");
+  assert.equal(types.filter((t: string) => t === "RADIUS").length, 1, "one radius dimension for equal fillets");
+  assert.equal(types.filter((t: string) => t === "EQUAL").length, 1, "the second equal fillet is tied by EQUAL");
+  const tagged = body.constraints.filter((c: Record<string, any>) =>
+    (c.parameters as Array<Record<string, any>>).some((p) => p.parameterId === "sketchToolType" && p.value === "FILLET"));
+  assert.ok(tagged.length >= 12, "fillet-generated relations carry sketchToolType");
 });
