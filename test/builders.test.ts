@@ -534,8 +534,10 @@ test("a filleted corner is trimmed, keeps a visualSharp point and gets the fille
   assert.ok(Math.abs(bottom.geometry.pntX - 0.254) < 1e-9, "bottom line trimmed by the fillet radius");
   const types = body.constraints.map((c: Record<string, any>) => c.constraintType);
   assert.equal(types.filter((t: string) => t === "TANGENT").length, 4, "two tangencies per filleted corner");
-  assert.equal(types.filter((t: string) => t === "RADIUS").length, 1, "one radius dimension for equal fillets");
-  assert.equal(types.filter((t: string) => t === "EQUAL").length, 1, "the second equal fillet is tied by EQUAL");
+  // each fillet keeps its own driving radius: an EQUAL relation would make one of them
+  // impossible to edit on its own, which the solver rejects in the UI
+  assert.equal(types.filter((t: string) => t === "RADIUS").length, 2, "one radius dimension per filleted corner");
+  assert.equal(types.filter((t: string) => t === "EQUAL").length, 0, "no EQUAL between fillets");
   const tagged = body.constraints.filter((c: Record<string, any>) =>
     (c.parameters as Array<Record<string, any>>).some((p) => p.parameterId === "sketchToolType" && p.value === "FILLET"));
   assert.ok(tagged.length >= 12, "fillet-generated relations carry sketchToolType");

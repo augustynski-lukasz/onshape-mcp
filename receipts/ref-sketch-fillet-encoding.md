@@ -66,8 +66,12 @@ The combination that comes out `WELL_DEFINED` with exact geometry:
 - `HORIZONTAL` on one side, `PERPENDICULAR` between two adjacent sides, `PARALLEL` ×2 —
   adding an explicit `VERTICAL` as well is redundant with those and returns `OVERDEFINED`;
 - per filleted corner: 4 `COINCIDENT` + 2 `TANGENT`, plus one `RADIUS` (and `EQUAL` for repeats);
-- dimensions on the **trimmed** side lengths, not on the nominal size — a trimmed side is shorter,
-  so dimensioning it as the full width over-constrains;
+- the nominal size as a **`DISTANCE` between opposite sides** (`rect.left`↔`rect.right`,
+  `rect.bottom`↔`rect.top`). Do **not** dimension a trimmed side: its length is
+  `nominal − r₁ − r₂`, so the dimension fights any later radius change and the solver rejects it;
+- **one `RADIUS` per filleted corner and no `EQUAL`.** The UI writes `EQUAL` when radii are equal,
+  but that makes one of them impossible to edit on its own — the solver refuses the change because
+  the paired radius and the tangency points can no longer be satisfied together;
 - centre anchoring: `.middle` point + **one** `MIDPOINT` + the origin tie. Two `MIDPOINT`
   relations together with dimensions return `OVERDEFINED`; dropping the dimensions entirely lets
   the profile collapse (measured: bbox.x fell from 73.1 mm to 13.52 mm).
@@ -81,7 +85,8 @@ The combination that comes out `WELL_DEFINED` with exact geometry:
 | corner drifts after an edit | missing `visualSharp` + its two `COINCIDENT` relations | recreate the pair as the UI does |
 | lines overlap the arc | lines not trimmed to the tangency points | recompute line endpoints from the arc's start/end |
 | `OVERDEFINED` with correct geometry | explicit `VERTICAL`, a second `MIDPOINT`, or a dimension on a trimmed side | keep one orientation anchor per axis and dimension trimmed lengths |
-| geometry collapses after adding an origin tie | no size dimension at all | dimension the trimmed sides |
+| geometry collapses after adding an origin tie | no size dimension at all | add the `DISTANCE` dimensions |
+| one radius edits, the other is rejected | `EQUAL` between the arcs, or a dimension on a trimmed side | one `RADIUS` per fillet, size via `DISTANCE` |
 
 ## Reference run
 

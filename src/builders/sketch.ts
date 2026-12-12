@@ -266,6 +266,23 @@ export function pDimension(opts: {
   };
 }
 
+/** Distance between two sketch entities — the dimension that survives a fillet radius change,
+ *  unlike the length of a trimmed side, which depends on both adjacent radii. */
+export function pDistance(opts: { id: string; first: string; second: string; expression: string }): Feature {
+  return {
+    btType: "BTMSketchConstraint-2",
+    constraintType: "DISTANCE",
+    entityId: opts.id,
+    parameters: [
+      { btType: "BTMParameterString-149", value: opts.first, parameterId: "localFirst" },
+      { btType: "BTMParameterString-149", value: opts.second, parameterId: "localSecond" },
+      { btType: "BTMParameterQuantity-147", expression: opts.expression, parameterId: "length", isInteger: false },
+      { btType: "BTMParameterEnum-145", value: "MINIMUM", enumName: "DimensionDirection", parameterId: "direction" },
+      { btType: "BTMParameterEnum-145", value: "ALIGNED", enumName: "DimensionAlignment", parameterId: "alignment" },
+    ],
+  };
+}
+
 /** A driving diameter on a circle entity.
  *
  *  It must be DIAMETER, not RADIUS: measured against a live Part Studio, a RADIUS
@@ -586,7 +603,6 @@ export function buildToolRectangleSketch(input: {
   };
 
   const sharpIndex = new Map<RectangleCorner, number>();
-  let firstArc: string | null = null;
   let filletIndex = 0;
   for (const corner of ["bl", "br", "tr", "tl"] as RectangleCorner[]) {
     const r = radius(corner);
@@ -620,8 +636,7 @@ export function buildToolRectangleSketch(input: {
     }
     constraints.push(...filletRelations);
 
-    if (firstArc === null) {
-      firstArc = arc;
+    {
       constraints.push({
         btType: "BTMSketchConstraint-2",
         constraintType: "RADIUS",
@@ -633,10 +648,6 @@ export function buildToolRectangleSketch(input: {
           { btType: "BTMParameterString-149", value: "FILLET", parameterId: "sketchToolType" },
         ],
       });
-    } else {
-      constraints.push(
-        pRelation({ id: `${fid}.equal`, constraintType: "EQUAL", first: arc, second: firstArc, sketchToolType: "FILLET" }),
-      );
     }
     filletIndex += 1;
   }
@@ -651,20 +662,18 @@ export function buildToolRectangleSketch(input: {
   if (!input.undimensioned) {
     const width = Math.abs(input.corner2[0] - input.corner1[0]);
     const height = Math.abs(input.corner2[1] - input.corner1[1]);
-    const bottomLength = width - radius("bl") - radius("br");
-    const rightLength = height - radius("br") - radius("tr");
     constraints.push(
-      pDimension({
+      pDistance({
         id: "rect.width",
-        constraintType: "LENGTH",
-        target: "rect.bottom",
-        expression: input.widthVariable ? `#${input.widthVariable}` : `${bottomLength} ${unitWord()}`,
+        first: "rect.left",
+        second: "rect.right",
+        expression: input.widthVariable ? `#${input.widthVariable}` : `${width} ${unitWord()}`,
       }),
-      pDimension({
+      pDistance({
         id: "rect.height",
-        constraintType: "LENGTH",
-        target: "rect.right",
-        expression: input.heightVariable ? `#${input.heightVariable}` : `${rightLength} ${unitWord()}`,
+        first: "rect.bottom",
+        second: "rect.top",
+        expression: input.heightVariable ? `#${input.heightVariable}` : `${height} ${unitWord()}`,
       }),
     );
   }
