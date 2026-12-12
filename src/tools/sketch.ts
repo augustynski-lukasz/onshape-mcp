@@ -69,7 +69,15 @@ export const sketchTools: ToolDef[] = [
         .optional()
         .describe(
           "Round the given corners the way the Sketch fillet tool does: lines are trimmed, each corner gets a " +
-            "visualSharp point and an arc, plus TANGENT relations, one RADIUS dimension and EQUAL for the rest.",
+            "visualSharp point, an arc, TANGENT relations and its own RADIUS dimension (no EQUAL, so each radius " +
+            "stays editable). Size dimensions are dropped while fillets are present — see size_dimensions.",
+        ),
+      size_dimensions: z
+        .boolean()
+        .optional()
+        .describe(
+          "Add width/height as DISTANCE between opposite sides. Default: on without fillets, off with them, " +
+            "because the distance then measures between trimmed endpoints and can block editing a single radius.",
         ),
     },
     handler: (args, ctx) =>
@@ -83,6 +91,7 @@ export const sketchTools: ToolDef[] = [
               corner2: parsePoint2(args.corner2),
               anchor: args.anchor,
               fillets: args.fillets,
+              sizeDimensions: args.size_dimensions,
               widthVariable: args.width_variable,
               heightVariable: args.height_variable,
               undimensioned: args.undimensioned,

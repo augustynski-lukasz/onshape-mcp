@@ -550,6 +550,11 @@ export function buildToolRectangleSketch(input: {
   planeFeatureId?: string;
   anchor?: "corner" | "center";
   fillets?: Array<{ corner: RectangleCorner; radius: number }>;
+  /** Nominal width/height as DISTANCE between opposite sides. Defaults to on for a plain
+   *  rectangle and off once corners are filleted: with fillets the distance dimension measures
+   *  between the nearest trimmed endpoints, so moving one tangency point can flip its reference
+   *  and the solver then rejects a single-radius edit (measured). */
+  sizeDimensions?: boolean;
   widthVariable?: string;
   heightVariable?: string;
   undimensioned?: boolean;
@@ -659,7 +664,7 @@ export function buildToolRectangleSketch(input: {
   // trimmed, so the dimension is the trimmed length; without fillets it is the full side.
   // Omitting dimensions entirely leaves the profile free to collapse once a centre anchor
   // pulls it (measured: bbox.x shrank from 73.1 to 13.52 mm).
-  if (!input.undimensioned) {
+  if (!input.undimensioned && (input.sizeDimensions ?? fillets.length === 0)) {
     const width = Math.abs(input.corner2[0] - input.corner1[0]);
     const height = Math.abs(input.corner2[1] - input.corner1[1]);
     constraints.push(

@@ -67,8 +67,12 @@ The combination that comes out `WELL_DEFINED` with exact geometry:
   adding an explicit `VERTICAL` as well is redundant with those and returns `OVERDEFINED`;
 - per filleted corner: 4 `COINCIDENT` + 2 `TANGENT`, plus one `RADIUS` (and `EQUAL` for repeats);
 - the nominal size as a **`DISTANCE` between opposite sides** (`rect.left`↔`rect.right`,
-  `rect.bottom`↔`rect.top`). Do **not** dimension a trimmed side: its length is
-  `nominal − r₁ − r₂`, so the dimension fights any later radius change and the solver rejects it;
+  `rect.bottom`↔`rect.top`), and **not while fillets are present**: the distance then measures
+  between the nearest trimmed endpoints, so moving one tangency point can flip which endpoints it
+  references and the solver refuses a single-radius edit (measured: with the distance dimensions a
+  one-radius change was rejected; without them the same sketch is `UNDERDEFINED` and the change
+  applies). Do **not** dimension a trimmed side either — its length is `nominal − r₁ − r₂`, the same
+  conflict in a different form;
 - **one `RADIUS` per filleted corner and no `EQUAL`.** The UI writes `EQUAL` when radii are equal,
   but that makes one of them impossible to edit on its own — the solver refuses the change because
   the paired radius and the tangency points can no longer be satisfied together;
