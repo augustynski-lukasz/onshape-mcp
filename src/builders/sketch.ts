@@ -266,9 +266,26 @@ export function pDimension(opts: {
   };
 }
 
-/** Distance between two sketch entities — the dimension that survives a fillet radius change,
- *  unlike the length of a trimmed side, which depends on both adjacent radii. */
-export function pDistance(opts: { id: string; first: string; second: string; expression: string }): Feature {
+/** Distance between two sketch entities, in the form the UI writes it.
+ *
+ *  The two `DimensionHalfSpace` enums are what make the dimension stable: they tell the solver which
+ *  side of each line to measure from. Without them the distance is taken between the nearest
+ *  endpoints, so after a fillet radius change the reference flips and the solver rejects the edit —
+ *  the dimension appears "baked into" the geometry with nothing visible in the UI. */
+export function pDistance(opts: {
+  id: string;
+  first: string;
+  second: string;
+  expression: string;
+  halfSpace0: "LEFT" | "RIGHT";
+  halfSpace1: "LEFT" | "RIGHT";
+}): Feature {
+  const halfSpace = (parameterId: string, value: "LEFT" | "RIGHT"): Feature => ({
+    btType: "BTMParameterEnum-145",
+    enumName: "DimensionHalfSpace",
+    value,
+    parameterId,
+  });
   return {
     btType: "BTMSketchConstraint-2",
     constraintType: "DISTANCE",
@@ -276,9 +293,12 @@ export function pDistance(opts: { id: string; first: string; second: string; exp
     parameters: [
       { btType: "BTMParameterString-149", value: opts.first, parameterId: "localFirst" },
       { btType: "BTMParameterString-149", value: opts.second, parameterId: "localSecond" },
-      { btType: "BTMParameterQuantity-147", expression: opts.expression, parameterId: "length", isInteger: false },
       { btType: "BTMParameterEnum-145", value: "MINIMUM", enumName: "DimensionDirection", parameterId: "direction" },
-      { btType: "BTMParameterEnum-145", value: "ALIGNED", enumName: "DimensionAlignment", parameterId: "alignment" },
+      { btType: "BTMParameterQuantity-147", expression: opts.expression, parameterId: "length", isInteger: false },
+      halfSpace("halfSpace0", opts.halfSpace0),
+      halfSpace("halfSpace1", opts.halfSpace1),
+      { btType: "BTMParameterQuantity-147", expression: "0", parameterId: "labelRatio", isInteger: false },
+      { btType: "BTMParameterQuantity-147", expression: "0", parameterId: "labelDistance", isInteger: false },
     ],
   };
 }
@@ -670,14 +690,18 @@ export function buildToolRectangleSketch(input: {
     constraints.push(
       pDistance({
         id: "rect.width",
-        first: "rect.left",
-        second: "rect.right",
+        first: "rect.right",
+        second: "rect.left",
+        halfSpace0: "LEFT",
+        halfSpace1: "RIGHT",
         expression: input.widthVariable ? `#${input.widthVariable}` : `${width} ${unitWord()}`,
       }),
       pDistance({
         id: "rect.height",
-        first: "rect.bottom",
-        second: "rect.top",
+        first: "rect.top",
+        second: "rect.bottom",
+        halfSpace0: "RIGHT",
+        halfSpace1: "LEFT",
         expression: input.heightVariable ? `#${input.heightVariable}` : `${height} ${unitWord()}`,
       }),
     );
