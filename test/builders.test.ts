@@ -805,3 +805,15 @@ test("a boundary surface writes both profile arrays with their conditions", () =
   assert.equal(item[2].expression, "2");
   assert.deepEqual(item[3].queries[0].deterministicIds, []);
 });
+
+test("a sweep can follow a curve feature instead of a sketch", () => {
+  const feature = buildSweep({
+    name: "spring",
+    profileSketchFeatureId: "Fwire",
+    pathFeatureId: "Fhelix",
+    operationType: "NEW",
+  });
+  const body = feature.feature as Record<string, any>;
+  const path = body.parameters.find((p: Record<string, any>) => p.parameterId === "path");
+  assert.match(path.queries[0].queryString, /qCreatedBy\(id \+ "Fhelix", EntityType.EDGE\)/);
+});

@@ -241,7 +241,12 @@ export const featureTools: ToolDef[] = [
       ...base,
       name: nameShape("Sweep"),
       profile: z.string().min(1).describe("Feature id of the profile sketch."),
-      path: z.string().min(1).describe("Feature id of the path sketch."),
+      path: z.string().min(1).optional().describe("Feature id of the path sketch."),
+      path_feature: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Feature id of a curve-producing feature (helix, projected/composite curve) used as the path."),
       op: operationShape,
       twist_type: z
         .enum(["turns", "angle", "pitch"])
@@ -266,6 +271,7 @@ export const featureTools: ToolDef[] = [
           name: args.name ?? "Sweep",
           profileSketchFeatureId: args.profile,
           pathSketchFeatureId: args.path,
+          pathFeatureId: args.path_feature,
           operationType: args.op ?? "NEW",
           twist: args.twist_type
             ? {

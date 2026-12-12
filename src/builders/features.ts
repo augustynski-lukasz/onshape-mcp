@@ -149,7 +149,9 @@ export function buildRevolveAxis(opts: {
 export function buildSweep(input: {
   name: string;
   profileSketchFeatureId: string;
-  pathSketchFeatureId: string;
+  pathSketchFeatureId?: string;
+  /** A curve-making feature (helix, projected curve, composite curve) used as the path. */
+  pathFeatureId?: string;
   operationType: string;
   /** Twist the profile as it travels: TURNS (total revolutions), ANGLE (degrees at the end) or
    *  PITCH (axial distance per revolution). Parameter ids read from the sweep feature spec. */
@@ -165,7 +167,9 @@ export function buildSweep(input: {
     pEnum("bodyType", "ExtendedToolBodyType", "SOLID"),
     pEnum("operationType", "NewBodyOperationType", input.operationType),
     pSketchRegion("profiles", input.profileSketchFeatureId),
-    pSketchEdges("path", input.pathSketchFeatureId),
+    input.pathFeatureId
+      ? pQuery("path", { queryString: `query = qCreatedBy(id + "${input.pathFeatureId}", EntityType.EDGE);` })
+      : pSketchEdges("path", input.pathSketchFeatureId as string),
     pEnum("profileControl", "ProfileControlMode", input.profileControl ?? "NONE"),
     pBool("hasTwist", Boolean(input.twist)),
   ];
