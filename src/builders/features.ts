@@ -394,6 +394,48 @@ export function buildSplit(input: {
   ]);
 }
 
+/** Wrap faces or curves onto another face — the emboss/deboss tool.
+ *
+ *  Payload shape read from a working public document: `source` and `destination` are plain
+ *  `BTMIndividualQuery` lists over geometry ids, and the anchors stay present as empty queries.
+ *  `resultType: SOLID` wraps faces (the UI's default); `SURFACE` wraps curves. */
+export function buildWrap(input: {
+  name?: string;
+  sourceIds: string[];
+  destinationIds: string[];
+  operationType?: "NEW" | "ADD" | "REMOVE" | "INTERSECT";
+  resultType?: "SOLID" | "SURFACE";
+  thickness?: number;
+  angle?: number;
+  flipAlignment?: boolean;
+  trim?: boolean;
+  oppositeDirection?: boolean;
+}): Feature {
+  if (!input.sourceIds.length || !input.destinationIds.length) {
+    throw new Error("Wrap needs at least one source face/curve and one destination face.");
+  }
+  return featureCall("wrap", input.name ?? "Wrap", [
+    pEnum("resultType", "WrapResultType", input.resultType ?? "SOLID"),
+    pEnum("operationType", "NewBodyOperationType", input.operationType ?? "ADD"),
+    pQuery("source", { deterministicIds: input.sourceIds }),
+    pQuery("destination", { deterministicIds: input.destinationIds }),
+    pBool("flipAlignment", input.flipAlignment ?? false),
+    pBool("trim", input.trim ?? false),
+    pBool("customAnchors", false),
+    pQuery("sourceAnchor", { deterministicIds: [] }),
+    pQuery("destinationAnchor", { deterministicIds: [] }),
+    pQuantity("angle", input.angle ?? 0, "deg", {}),
+    pBool("angleOppositeDirection", false),
+    pQuantity("uShift", 0, unitWord(), {}),
+    pBool("uShiftOppositeDirection", false),
+    pQuantity("vShift", 0, unitWord(), {}),
+    pBool("vShiftOppositeDirection", false),
+    pQuantity("thickness", input.thickness ?? unitDefault(2, 0.1), unitWord(), {}),
+    pBool("oppositeDirection", input.oppositeDirection ?? true),
+    pBool("defaultScope", false),
+  ]);
+}
+
 export function buildFillet(opts: { name?: string; radius?: number; radiusVariable?: string; filletType?: string } & Selection): Feature {
   return featureCall("fillet", opts.name ?? "Fillet", [
     resolveEntityQuery("entities", opts),

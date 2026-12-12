@@ -3,7 +3,7 @@ import "./support/inch-mode.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit } from "../src/builders/features.js";
+import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap } from "../src/builders/features.js";
 import {
   buildCircleSketch,
   buildRectangleSketch,
@@ -753,4 +753,15 @@ test("a split names its tool by feature and its targets by body id", () => {
   const tool = (params.get("tool") as any).queries[0];
   assert.match(tool.queryString, /qCreatedBy\(id \+ "Fplane_1"\)/);
   assert.deepEqual((params.get("faceTools") as any).queries[0].deterministicIds, [], "empty face queries stay present");
+});
+
+test("a wrap keeps its anchors and uses geometry ids for source and destination", () => {
+  const feature = buildWrap({ name: "wrap", sourceIds: ["JKW"], destinationIds: ["JHC"], operationType: "REMOVE" });
+  const body = feature.feature as Record<string, any>;
+  assert.equal(body.featureType, "wrap");
+  const params = new Map(body.parameters.map((p: Record<string, any>) => [p.parameterId, p]));
+  assert.deepEqual((params.get("source") as any).queries[0].deterministicIds, ["JKW"]);
+  assert.deepEqual((params.get("destination") as any).queries[0].deterministicIds, ["JHC"]);
+  assert.deepEqual((params.get("sourceAnchor") as any).queries[0].deterministicIds, [], "anchors stay present but empty");
+  assert.equal((params.get("operationType") as any).value, "REMOVE");
 });
