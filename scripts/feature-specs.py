@@ -64,7 +64,10 @@ def render(spec: dict) -> str:
     description = (spec.get("featureName") or "").strip()
     if description:
         lines += [description, ""]
-    lines += ["| parameterId | type | default | options | notes |", "| --- | --- | --- | --- | --- |"]
+    lines += [
+        "| parameterId | type | enumName | default | options | notes |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
     for param in spec.get("parameters", []):
         kind = KIND.get(param.get("btType", ""), param.get("btType", "").replace("BTParameterSpec", ""))
         options = ", ".join(param.get("options") or [])
@@ -74,7 +77,8 @@ def render(spec: dict) -> str:
         if param.get("visibilityCondition"):
             notes.append("conditional")
         lines.append(
-            f"| `{param.get('parameterId', '')}` | {kind} | {default_of(param)} | {options} | {'; '.join(notes)} |"
+            f"| `{param.get('parameterId', '')}` | {kind} | `{param.get('enumName', '')}` | "
+            f"{default_of(param)} | {options} | {'; '.join(notes)} |"
         )
     lines.append("")
     lines.append("Generated from the Part Studio `featurespecs` endpoint; regenerate with "

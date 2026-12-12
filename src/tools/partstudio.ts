@@ -9,7 +9,8 @@ import { isRecord } from "../api/util.js";
 import { addPartStudioFeature, run } from "./feature-helpers.js";
 import { featureWriteResult, type FeatureWriteSummary } from "./feature-results.js";
 import { describeFeature, listFeatureTypes } from "./feature-specs.js";
-import { docWsShape, fail, ok, requireDocWs, requireTarget, targetShape, toolError, validateShape } from "./shapes.js";
+import { buildFeatureFromSpec } from "../builders/spec-feature.js";
+import { docWsShape, fail, nameShape, ok, requireDocWs, requireTarget, targetShape, toolError, validateShape } from "./shapes.js";
 import type { ToolDef } from "./types.js";
 
 const configurationShape = z
@@ -223,6 +224,49 @@ export const partStudioTools: ToolDef[] = [
       ...validateShape,
     },
     handler: (args, ctx) => addPartStudioFeature(ctx, args, () => args.feature),
+  },
+  {
+    name: "onshape_add_spec_feature",
+    title: "Add a feature by parameter values",
+    description:
+      "Add any native feature using plain values instead of a hand-written payload: pass the feature type and " +
+      "{parameterId: value}, and the server converts each value with the live feature spec (enum names, units, " +
+      "query lists). Reach for this for the feature types that have no dedicated tool — moveFace, splitPart, " +
+      "wrap, rib, deleteFace, fill, ruledSurface. Array parameters still need onshape_add_feature.",
+    inputSchema: {
+      ...targetShape,
+      feature_type: z.string().min(1).describe("Native feature type, e.g. moveFace, splitPart, wrap, rib."),
+      name: nameShape("Feature"),
+      values: z
+        .record(z.string(), z.any())
+        .describe(
+          "Parameter values by parameterId. Enums take their option text, flags true/false, lengths a number " +
+            "or an expression string, queries an array of ids or {query: \"<FeatureScript>\"}.",
+        ),
+      ...validateShape,
+    },
+    handler: async (args, ctx) => {
+      const t = requireTarget(args);
+      try {
+        const specs = await ctx.api().partStudios.getFeatureSpecs(t.doc, t.ws, t.elem);
+        const summary = describeFeature(specs, args.feature_type);
+        if (!summary) {
+          return fail(`No feature type "${args.feature_type}" in this Part Studio.`, {
+            known: listFeatureTypes(specs).slice(0, 20),
+          });
+        }
+        return await addPartStudioFeature(ctx, args, () =>
+          buildFeatureFromSpec({
+            featureType: args.feature_type,
+            name: args.name ?? args.feature_type,
+            values: args.values,
+            spec: summary,
+          }),
+        );
+      } catch (error) {
+        return toolError(error);
+      }
+    },
   },
   {
     name: "onshape_update_feature",

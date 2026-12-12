@@ -34,6 +34,7 @@ python3 scripts/feature-specs.py /path/to/dump.json --out specs --only sweep,hel
 | --- | --- |
 | `parameterId` | the exact key to put in the payload |
 | `type` | `enum`, `bool`, `quantity`, `query`, `array`, `string`, `expression` |
+| `enumName` | the enum name the payload must carry — it is not always the obvious one (`loft.startCondition` is `LoftEndDerivativeType`) |
 | `default` | Onshape's own default, copied into the spec as `defaultValue` |
 | `options` | for enums, the complete set of accepted values |
 | `notes` | human parameter name, plus `conditional` when a `visibilityCondition` exists |

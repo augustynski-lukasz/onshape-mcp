@@ -12,6 +12,7 @@ import {
   buildToolRectangleSketch,
 } from "../src/builders/sketch.js";
 import { buildLoft } from "../src/builders/features.js";
+import { buildFeatureFromSpec } from "../src/builders/spec-feature.js";
 import {
   buildAssemblyMate,
   buildMateRelation,
@@ -675,4 +676,45 @@ test("a loft guide item carries all three parameters the spec requires", () => {
   const query = item.parameters[0].queries[0];
   assert.equal(query.btType, "BTMIndividualQuery-138");
   assert.deepEqual(query.geometryIds, ["JKF"]);
+});
+
+test("buildFeatureFromSpec turns plain values into the parameters the spec asks for", () => {
+  const spec = {
+    featureType: "moveFace",
+    name: "moveFace",
+    parameters: [
+      { id: "outputType", type: "enum", enumName: "MoveFaceOutputType", default: "MOVE", options: ["MOVE", "CREATE"], required: false, conditional: false, name: "" },
+      { id: "moveFaceType", type: "enum", enumName: "MoveFaceType", default: "OFFSET", options: ["OFFSET", "TRANSLATE", "ROTATE"], required: false, conditional: false, name: "" },
+      { id: "offsetDistance", type: "quantity", enumName: "", default: "0.005", options: [], required: false, conditional: true, name: "" },
+      { id: "reFillet", type: "bool", enumName: "", default: "True", options: [], required: false, conditional: true, name: "" },
+      { id: "moveFaces", type: "query", enumName: "", default: "", options: [], required: false, conditional: true, name: "" },
+    ],
+  };
+  const feature = buildFeatureFromSpec({
+    featureType: "moveFace",
+    name: "Offset face",
+    values: { moveFaceType: "translate", offsetDistance: 10, reFillet: false, moveFaces: ["JHK"] },
+    spec,
+  }) as Record<string, any>;
+  const body = feature.feature as Record<string, any>;
+  const params = new Map(body.parameters.map((p: Record<string, any>) => [p.parameterId, p]));
+  assert.equal((params.get("moveFaceType") as any).value, "TRANSLATE", "enum matched case-insensitively");
+  assert.equal((params.get("moveFaceType") as any).enumName, "MoveFaceType");
+  assert.equal((params.get("offsetDistance") as any).expression, "10 in", "length converted with the suite unit");
+  assert.equal((params.get("reFillet") as any).value, false);
+  assert.deepEqual((params.get("moveFaces") as any).queries[0].deterministicIds, ["JHK"]);
+});
+
+test("buildFeatureFromSpec rejects unknown ids, bad enum values and array parameters", () => {
+  const spec = {
+    featureType: "demo",
+    name: "demo",
+    parameters: [
+      { id: "kind", type: "enum", enumName: "DemoKind", default: "A", options: ["A", "B"], required: false, conditional: false, name: "" },
+      { id: "items", type: "array", enumName: "", default: "", options: [], required: false, conditional: false, name: "" },
+    ],
+  };
+  assert.throws(() => buildFeatureFromSpec({ featureType: "demo", name: "d", values: { nope: 1 }, spec }), /Not a parameter/);
+  assert.throws(() => buildFeatureFromSpec({ featureType: "demo", name: "d", values: { kind: "C" }, spec }), /not a value of kind/);
+  assert.throws(() => buildFeatureFromSpec({ featureType: "demo", name: "d", values: { items: [] }, spec }), /array parameter/);
 });

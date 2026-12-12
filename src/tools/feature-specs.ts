@@ -9,6 +9,9 @@
 export interface ParameterSummary {
   id: string;
   type: string;
+  /** The enum's stored name, needed in the payload: `sweep.twistType` is `SweepTwistType`,
+   *  `loft.startCondition` is `LoftEndDerivativeType`. */
+  enumName: string;
   default: string;
   options: string[];
   required: boolean;
@@ -74,6 +77,7 @@ export function describeFeature(specs: unknown, featureType: string): FeatureSum
     return {
       id: String(param.parameterId ?? ""),
       type: KIND[String(param.btType ?? "")] ?? String(param.btType ?? "").replace("BTParameterSpec", ""),
+      enumName: String(param.enumName ?? ""),
       default: defaultValueOf(param),
       options: ((param.options as unknown[]) ?? []).map(String),
       required: Boolean(param.required),
