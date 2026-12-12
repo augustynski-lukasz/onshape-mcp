@@ -450,7 +450,7 @@ export function rectangleDimensions(
  *  perpendicular/parallel/coincident relations between sketch entities. */
 export function pPairConstraint(opts: {
   id: string;
-  constraintType: "PERPENDICULAR" | "PARALLEL" | "COINCIDENT";
+  constraintType: "PERPENDICULAR" | "PARALLEL" | "COINCIDENT" | "TANGENT";
   first: string;
   second: string;
 }): Feature {
@@ -1012,7 +1012,28 @@ export function buildSketchFromEntities(input: {
     }
   });
   const constraints = (input.constraints ?? []).map((relation, index) =>
-    relation.type === "horizontal" || relation.type === "vertical"
+    relation.type === "pierce"
+      ? {
+          btType: "BTMSketchConstraint-2",
+          constraintType: "PIERCE",
+          entityId: `c${index}.pierce`,
+          parameters: [
+            { btType: "BTMParameterString-149", value: String(relation.first), parameterId: "localFirst" },
+            {
+              btType: "BTMParameterQueryList-148",
+              parameterId: "externalSecond",
+              queries: [
+                {
+                  btType: "BTMIndividualQuery-138",
+                  queryString: `query = qCreatedBy(id + "${relation.second}", EntityType.EDGE);`,
+                  queryStatement: null,
+                  deterministicIds: [],
+                },
+              ],
+            },
+          ],
+        }
+      : relation.type === "horizontal" || relation.type === "vertical"
       ? pSingleConstraint({
           id: `c${index}.${relation.type}`,
           constraintType: relation.type === "horizontal" ? "HORIZONTAL" : "VERTICAL",
@@ -1023,6 +1044,7 @@ export function buildSketchFromEntities(input: {
           constraintType:
             relation.type === "parallel" ? "PARALLEL"
             : relation.type === "perpendicular" ? "PERPENDICULAR"
+            : relation.type === "tangent" ? "TANGENT"
             : "COINCIDENT",
           first: String(relation.first),
           second: String(relation.second),
@@ -1032,7 +1054,9 @@ export function buildSketchFromEntities(input: {
 }
 
 export interface SketchRelationSpec {
-  type: "coincident" | "parallel" | "perpendicular" | "horizontal" | "vertical";
+  /** `pierce` ties a sketch point to an external curve (a feature id in `second`), which is what a
+   *  sweep along a 3D curve needs before it will accept the profile. */
+  type: "coincident" | "parallel" | "perpendicular" | "horizontal" | "vertical" | "tangent" | "pierce";
   first: string;
   second?: string;
 }

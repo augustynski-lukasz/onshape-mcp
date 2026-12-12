@@ -817,3 +817,18 @@ test("a sweep can follow a curve feature instead of a sketch", () => {
   const path = body.parameters.find((p: Record<string, any>) => p.parameterId === "path");
   assert.match(path.queries[0].queryString, /qCreatedBy\(id \+ "Fhelix", EntityType.EDGE\)/);
 });
+
+test("a pierce relation points at an external curve feature", () => {
+  const feature = buildSketchFromEntities({
+    name: "profile",
+    plane: "Front",
+    entities: [{ type: "circle", center: [0, 0], radius: 3 }],
+    constraints: [{ type: "pierce", first: "e0.center", second: "Fcurve_1" }],
+  });
+  const body = feature.feature as Record<string, any>;
+  const pierce = body.constraints[0];
+  assert.equal(pierce.constraintType, "PIERCE");
+  assert.equal(pierce.parameters[0].value, "e0.center");
+  const external = pierce.parameters[1];
+  assert.match(external.queries[0].queryString, /qCreatedBy\(id \+ "Fcurve_1", EntityType.EDGE\)/);
+});

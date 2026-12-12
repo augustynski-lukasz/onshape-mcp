@@ -69,13 +69,21 @@ A sketch created on that plane (`plane_feature: "<cPlaneFeatureId>"`) lands at t
 ## Open gap
 
 The sweep along that curve was accepted (`creationApplied: true`) and added no body: after it, the
-measure reported the same two cylinders (196 350 mm³ = π·20²·100 + π·15²·100) and no tube. Likely
-causes, in order to test:
+measure reported the same two cylinders (196 350 mm³ = π·20²·100 + π·15²·100) and no tube.
 
-1. the profile is only *on* the plane, not constrained to the curve — the UI asks for a
-   `COINCIDENT`/`PIERCE` relation between the profile and the path before sweeping;
-2. a closed path may need `trimEnds` off or a different profile position;
-3. the plane may sit at the curve start while the sweep expects the profile on the path itself.
+Tested and **ruled out**: adding a `PIERCE` between the profile's centre and the curve. The sketch
+with the pierce is created without error, the sweep is accepted, and the body count still does not
+change — so the missing piece is not the relation.
+
+Remaining hypotheses, in order:
+
+1. `cPlane` `CURVE_POINT` may need **both** the curve and a point on it in `entities`; with only the
+   curve it may place the plane away from the path, and a profile that does not touch the path is
+   rejected silently;
+2. a **closed** path may need a different sweep configuration (`trimEnds`, `extendToFullPath`, or the
+   `wireProfilesArray` variant for curve-driven sweeps);
+3. the sweep may need the path as `BTMIndividualSketchCurveQuery` rather than a plain
+   `BTMIndividualQuery` over `qCreatedBy`.
 
 ## Verify
 
@@ -101,3 +109,5 @@ causes, in order to test:
 - `cPlane` `CURVE_POINT` on that curve → OK.
 - Circle Ø6 sketched on that plane, sweep along the curve → accepted, **no body added**
   (measure stayed at 196 350 mm³, two bodies).
+- The same with a `PIERCE` from the circle's centre to the curve → identical result, so the relation
+  is not the blocker.

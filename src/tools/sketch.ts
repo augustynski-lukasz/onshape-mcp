@@ -264,9 +264,15 @@ export const sketchTools: ToolDef[] = [
       constraints: z
         .array(
           z.object({
-            type: z.enum(["coincident", "parallel", "perpendicular", "horizontal", "vertical"]),
+            type: z.enum(["coincident", "parallel", "perpendicular", "horizontal", "vertical", "tangent", "pierce"]),
             first: z.string().describe('First entity point or edge, e.g. "e0.start".'),
-            second: z.string().optional().describe("Second entity point or edge (not used by horizontal/vertical)."),
+            second: z
+              .string()
+              .optional()
+              .describe(
+                "Second entity point or edge (not used by horizontal/vertical); for pierce, the feature id of the " +
+                  "external curve the point must lie on.",
+              ),
           }),
         )
         .optional()
