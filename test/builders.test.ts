@@ -7,6 +7,7 @@ import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane } from "../sr
 import {
   buildCircleSketch,
   buildRectangleSketch,
+  circumcircleOf,
   buildSketchFromEntities,
   buildToolRectangleSketch,
 } from "../src/builders/sketch.js";
@@ -507,7 +508,7 @@ test("a center-anchored rectangle carries the middle point, MIDPOINT relations a
     (p) => p.parameterId === "externalSecond",
   ) as Record<string, any>;
   assert.equal(external.btType, "BTMParameterQueryList-148", "origin is a query, never coordinates");
-  assert.deepEqual(external.queries[0].deterministicIds, ["IB"]);
+  assert.deepEqual(external?.queries[0].deterministicIds, ["IB"]);
   assert.ok(origin, "centre rectangle must be tied to the origin as an external reference");
   assert.equal(origin.constraintType, "COINCIDENT");
 });
@@ -541,4 +542,58 @@ test("a filleted corner is trimmed, keeps a visualSharp point and gets the fille
   const tagged = body.constraints.filter((c: Record<string, any>) =>
     (c.parameters as Array<Record<string, any>>).some((p) => p.parameterId === "sketchToolType" && p.value === "FILLET"));
   assert.ok(tagged.length >= 12, "fillet-generated relations carry sketchToolType");
+});
+
+test("circumcircleOf returns the centre and radius of the circle through three points", () => {
+  const { center, radius } = circumcircleOf([0, 0], [10, 0], [0, 10]);
+  assert.ok(Math.abs(center[0] - 5) < 1e-9 && Math.abs(center[1] - 5) < 1e-9);
+  assert.ok(Math.abs(radius - Math.sqrt(50)) < 1e-9);
+
+  // a right triangle whose hypotenuse is horizontal: the centre lands on its midpoint
+  const wide = circumcircleOf([0, 0], [100, 0], [0, 60]);
+  assert.ok(Math.abs(wide.center[0] - 50) < 1e-9 && Math.abs(wide.center[1] - 30) < 1e-9);
+  assert.ok(Math.abs(wide.radius - Math.hypot(50, 30)) < 1e-9);
+});
+
+test("circumcircleOf rejects collinear and coincident points", () => {
+  assert.throws(() => circumcircleOf([0, 0], [10, 0], [20, 0]), /non-collinear/);
+  assert.throws(() => circumcircleOf([0, 0], [0, 0], [10, 5]), /non-collinear/);
+});
+
+test("a three-point circle stores only the circle, like the UI", () => {
+  const feature = buildCircleSketch({
+    name: "circle",
+    plane: "Top",
+    mode: "three_point",
+    through: [[0, 0], [100, 0], [0, 60]],
+  });
+  const body = feature.feature as Record<string, any>;
+  assert.equal(body.entities.length, 1, "the three points are discarded");
+  assert.equal(body.entities[0].entityId, "circle.1");
+  assert.equal(body.entities[0].centerId, "circle.1.center");
+  const radius = body.entities[0].geometry.radius;
+  assert.ok(Math.abs(radius - Math.hypot(50, 30) * 0.0254) < 1e-9, "circumradius, converted to metres");
+  const dims = body.constraints.filter((c: Record<string, any>) => c.constraintType === "DIAMETER");
+  assert.equal(dims.length, 1, "one driving diameter by default");
+});
+
+test("a circle can carry a radius dimension and an origin tie instead", () => {
+  const feature = buildCircleSketch({
+    name: "circle",
+    plane: "Top",
+    center: [0, 0],
+    radius: 10,
+    dimension: "radius",
+    pin: "origin",
+  });
+  const body = feature.feature as Record<string, any>;
+  const types = body.constraints.map((c: Record<string, any>) => c.constraintType);
+  assert.ok(types.includes("RADIUS") && !types.includes("DIAMETER"), "radius dimension replaces the diameter");
+  const tie = body.constraints.find((c: Record<string, any>) => c.constraintType === "COINCIDENT");
+  assert.ok(tie, "origin tie present");
+  const external = (tie.parameters as Array<Record<string, any>>).find((p) => p.parameterId === "externalSecond");
+  assert.deepEqual(external?.queries[0].deterministicIds, ["IB"]);
+  const radiusParam = (body.constraints.find((c: Record<string, any>) => c.constraintType === "RADIUS").parameters as Array<Record<string, any>>)
+    .find((p) => p.parameterId === "radiusDisplay");
+  assert.equal(radiusParam?.value, "RADIAL");
 });

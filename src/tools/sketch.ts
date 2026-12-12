@@ -112,13 +112,32 @@ export const sketchTools: ToolDef[] = [
     name: "onshape_sketch_circle",
     title: "Sketch a circle",
     description:
-      "Add a sketch holding one circle. The circle comes dimensioned with a driving diameter " +
-      "(pass undimensioned: true for the bare upstream payload; diameter_variable drives it from the variable table).",
+      "Add a sketch holding one circle, dimensioned by default with a driving diameter " +
+      "(undimensioned: true for the bare payload; diameter_variable drives it from the variable table). " +
+      "mode: 'three_point' takes three points on the circumference and stores only the circle they define — " +
+      "the three points are discarded, exactly as the UI's 3 point circle does.",
     inputSchema: {
       ...sketchBase,
       name: nameShape("Sketch circle"),
-      center: point2Shape("Circle centre."),
-      radius: z.number().positive().describe(`Radius in ${unitName()}.`),
+      mode: z
+        .enum(["center", "three_point"])
+        .optional()
+        .describe("center (default): centre + radius. three_point: three circumference points, discarded after solving."),
+      center: point2Shape("Circle centre (center mode).").optional(),
+      radius: z.number().positive().describe(`Radius in ${unitName()} (center mode).`).optional(),
+      through: z
+        .array(point2Shape("A point on the circumference."))
+        .length(3)
+        .optional()
+        .describe("Three points on the circumference (three_point mode). Collinear or coincident points are rejected."),
+      dimension: z
+        .enum(["diameter", "radius"])
+        .optional()
+        .describe("Dimension kind written into the sketch; the UI's default for a circle is a diameter."),
+      pin: z
+        .enum(["origin"])
+        .optional()
+        .describe("Tie the centre to the sketch origin so later edits cannot move the circle."),
       diameter_variable: z
         .string()
         .optional()
@@ -134,8 +153,12 @@ export const sketchTools: ToolDef[] = [
           name: args.name ?? "Sketch circle",
           plane: args.plane ?? "Front",
           planeFeatureId: args.plane_feature,
-          center: parsePoint2(args.center),
+          mode: args.mode,
+          center: args.center === undefined ? undefined : parsePoint2(args.center),
           radius: args.radius,
+          through: args.through?.map((p: unknown) => parsePoint2(p)),
+          dimension: args.dimension,
+          pin: args.pin,
           diameterVariable: args.diameter_variable,
           undimensioned: args.undimensioned,
         }),

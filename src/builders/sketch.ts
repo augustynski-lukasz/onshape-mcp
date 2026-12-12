@@ -322,6 +322,32 @@ export function pPointDistance(opts: { id: string; first: string; second: string
   };
 }
 
+/** Circle through three points, the way the UI's "3 point circle" tool computes it.
+ *  The three points are not stored: the UI discards them and keeps only centre + radius.
+ *  Throws when the points are collinear or two of them coincide — there is no circle then. */
+export function circumcircleOf(a: Point2, b: Point2, c: Point2): { center: Point2; radius: number } {
+  const [ax, ay] = a;
+  const [bx, by] = b;
+  const [cx, cy] = c;
+  const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  const scale = Math.max(Math.hypot(ax, ay), Math.hypot(bx, by), Math.hypot(cx, cy), 1);
+  if (Math.abs(d) < 1e-9 * scale * scale) {
+    throw new Error("Three-point circle needs three non-collinear, distinct points.");
+  }
+  const a2 = ax * ax + ay * ay;
+  const b2 = bx * bx + by * by;
+  const c2 = cx * cx + cy * cy;
+  const center: Point2 = [
+    (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d,
+    (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d,
+  ];
+  const radius = Math.hypot(ax - center[0], ay - center[1]);
+  if (!Number.isFinite(radius) || radius <= 0) {
+    throw new Error("Three-point circle degenerated to a zero or infinite radius.");
+  }
+  return { center, radius };
+}
+
 /** A driving diameter on a circle entity.
  *
  *  It must be DIAMETER, not RADIUS: measured against a live Part Studio, a RADIUS
@@ -349,6 +375,34 @@ export function circleDiameterDimension(
           parameterId: "length",
           isInteger: false,
         },
+        { btType: "BTMParameterQuantity-147", expression: "2.2", parameterId: "labelRatio", isInteger: false },
+        { btType: "BTMParameterQuantity-147", expression: "1.25*rad", parameterId: "labelAngle", isInteger: false },
+      ],
+    },
+  ];
+}
+
+/** A driving radius on a circle, in the form the UI writes a radius dimension. */
+export function circleRadiusDimension(
+  target: string,
+  radius: number,
+  opts: { variable?: string; skip?: boolean } = {},
+): Feature[] {
+  if (opts.skip) return [];
+  return [
+    {
+      btType: "BTMSketchConstraint-2",
+      constraintType: "RADIUS",
+      entityId: `${target}.radius`,
+      parameters: [
+        { btType: "BTMParameterString-149", value: target, parameterId: "localFirst" },
+        {
+          btType: "BTMParameterQuantity-147",
+          expression: opts.variable ? `#${opts.variable}` : `${radius} ${unitWord()}`,
+          parameterId: "length",
+          isInteger: false,
+        },
+        { btType: "BTMParameterEnum-145", value: "RADIAL", enumName: "RadiusDisplay", parameterId: "radiusDisplay" },
         { btType: "BTMParameterQuantity-147", expression: "2.2", parameterId: "labelRatio", isInteger: false },
         { btType: "BTMParameterQuantity-147", expression: "1.25*rad", parameterId: "labelAngle", isInteger: false },
       ],
@@ -751,21 +805,66 @@ export function buildToolRectangleSketch(input: {
 export function buildCircleSketch(input: {
   name: string;
   plane: string;
-  center: Point2;
-  radius: number;
   planeFeatureId?: string;
+  /** "center" takes centre + radius; "three_point" takes three points on the circumference and
+   *  keeps only the resulting circle, exactly as the UI does. */
+  mode?: "center" | "three_point";
+  center?: Point2;
+  radius?: number;
+  through?: Point2[];
   /** Part Studio variable that drives the diameter instead of the literal. */
   diameterVariable?: string;
+  /** Which dimension to write; the UI's default for a circle is a diameter. */
+  dimension?: "diameter" | "radius";
+  /** "origin" ties the circle's centre to the sketch origin (see ref-pin-a-sketch). */
+  pin?: "origin";
   /** Leave the circle undimensioned (upstream behaviour). */
   undimensioned?: boolean;
 }): Feature {
+  const mode = input.mode ?? "center";
+  let center: Point2;
+  let radius: number;
+  if (mode === "three_point") {
+    const points = input.through ?? [];
+    if (points.length !== 3) throw new Error("three_point mode needs exactly three points in `through`.");
+    ({ center, radius } = circumcircleOf(points[0], points[1], points[2]));
+  } else {
+    if (!input.center || input.radius === undefined) {
+      throw new Error("center mode needs `center` and `radius`.");
+    }
+    center = input.center;
+    radius = input.radius;
+  }
+
+  const constraints: Feature[] = [];
+  if (input.pin === "origin") {
+    constraints.push({
+      btType: "BTMSketchConstraint-2",
+      constraintType: "COINCIDENT",
+      entityId: "circle.1.origin",
+      parameters: [
+        { btType: "BTMParameterString-149", value: "circle.1.center", parameterId: "localFirst" },
+        {
+          btType: "BTMParameterQueryList-148",
+          parameterId: "externalSecond",
+          queries: [{ btType: "BTMIndividualQuery-138", deterministicIds: ["IB"] }],
+        },
+      ],
+    });
+  }
+  const dimension = input.dimension ?? "diameter";
+  constraints.push(
+    ...(dimension === "radius"
+      ? circleRadiusDimension("circle.1", radius, { variable: input.diameterVariable, skip: input.undimensioned })
+      : circleDiameterDimension("circle.1", radius, { variable: input.diameterVariable, skip: input.undimensioned })),
+  );
+
   return sketchFeature({
-    ...input,
-    entities: [circleEntity("circle.1", input.center, input.radius)],
-    constraints: circleDiameterDimension("circle.1", input.radius, {
-      variable: input.diameterVariable,
-      skip: input.undimensioned,
-    }),
+    name: input.name,
+    plane: input.plane,
+    planeFeatureId: input.planeFeatureId,
+    entities: [circleEntity("circle.1", center, radius)],
+    constraints,
   });
 }
 

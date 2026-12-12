@@ -27,6 +27,7 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 | --- | --- | --- |
 | `ref-shape-encodings.md` | generic | one shape in several encodings: edge count, loft fit, and how well each survives a human edit |
 | `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
+| `ref-circle-encoding.md` | generic | how a UI circle is stored (one entity, implicit centre), centre vs three-point input, diameter vs radius |
 | `ref-pin-a-sketch.md` | generic | keep a sketch from moving or mirroring on later edits: origin anchor, or signed distances from the origin |
 | `ref-sketch-fillet-encoding.md` | specific | the stored form of a UI Sketch fillet: visualSharp point, trimmed lines, tangent + radius relations |
 | `ref-loft-section-rules.md` | generic | the measured rules for what a multi-section loft accepts |
