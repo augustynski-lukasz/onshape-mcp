@@ -65,7 +65,7 @@ The second one is the trap: nothing errors, the feature reports OK, and the geom
 | call OK, model unchanged | query resolved to nothing | rewrite as `qCreatedBy(id + "<fid>", EntityType.EDGE)` and re-read |
 | `deterministicIds: []` in the stored feature | short id in `geometryIds`/`deterministicIds` | use the feature-scoped query |
 | feature ERROR with a query that looks right | selection includes entities the feature cannot consume (a plane where a face is expected, an open profile where a region is required) | narrow with `EntityType` or pick the entity class the spec names |
-| same call works for one feature and not another | each feature reads queries differently (loft guides vs fillet edges) | read a working payload of that feature from a public document |
+| same call works for one feature and not another | each feature reads queries differently (loft guides vs fillet edges) | read a working payload of that feature from a public document — skeletons are in `ref-feature-payload-skeletons.md` |
 
 ## Reference run
 

@@ -18,6 +18,25 @@ const configurationShape = z
   .optional()
   .describe("Encoded configuration string from onshape_encode_configuration.");
 
+/** The featurespecs response is tens of megabytes, so it is cached per element for the life of the
+ *  process — otherwise every describe/add-spec call re-downloads it and a short script times out. */
+const specCache = new Map<string, { at: number; specs: unknown }>();
+const SPEC_TTL_MS = 10 * 60 * 1000;
+
+async function cachedSpecs(
+  ctx: { api: () => { partStudios: { getFeatureSpecs: (doc: string, ws: string, elem: string) => Promise<unknown> } } },
+  doc: string,
+  ws: string,
+  elem: string,
+): Promise<unknown> {
+  const key = `${doc}/${ws}/${elem}`;
+  const hit = specCache.get(key);
+  if (hit && Date.now() - hit.at < SPEC_TTL_MS) return hit.specs;
+  const specs = await ctx.api().partStudios.getFeatureSpecs(doc, ws, elem);
+  specCache.set(key, { at: Date.now(), specs });
+  return specs;
+}
+
 const bodyRefShape = (which: string) =>
   z
     .object({
@@ -86,7 +105,7 @@ export const partStudioTools: ToolDef[] = [
     handler: (args, ctx) => {
       const t = requireTarget(args);
       return run(ctx, async () => {
-        const specs = await ctx.api().partStudios.getFeatureSpecs(t.doc, t.ws, t.elem);
+        const specs = await cachedSpecs(ctx, t.doc, t.ws, t.elem);
         const summary = describeFeature(specs, args.feature);
         if (!summary) {
           const known = listFeatureTypes(specs);
@@ -107,7 +126,7 @@ export const partStudioTools: ToolDef[] = [
     handler: (args, ctx) => {
       const t = requireTarget(args);
       return run(ctx, async () => {
-        const specs = await ctx.api().partStudios.getFeatureSpecs(t.doc, t.ws, t.elem);
+        const specs = await cachedSpecs(ctx, t.doc, t.ws, t.elem);
         return ok(ctx, { featureTypes: listFeatureTypes(specs) });
       });
     },
@@ -248,7 +267,7 @@ export const partStudioTools: ToolDef[] = [
     handler: async (args, ctx) => {
       const t = requireTarget(args);
       try {
-        const specs = await ctx.api().partStudios.getFeatureSpecs(t.doc, t.ws, t.elem);
+        const specs = await cachedSpecs(ctx, t.doc, t.ws, t.elem);
         const summary = describeFeature(specs, args.feature_type);
         if (!summary) {
           return fail(`No feature type "${args.feature_type}" in this Part Studio.`, {
