@@ -1,13 +1,15 @@
-# <imperative outcome — what exists when this is done>
+# <imperative outcome>
 
-applies_to: generic | specific: <the narrow problem this solves>
+layer: ref | proc | app
+applies_to: generic | specific: <the narrow problem>
 tools: onshape_a, onshape_b
 requires: <ids or state the caller must already have>
+depends_on: <more specific receipts, if any>
 
 ## When to use / not use
 
-- Use when: <observable trigger conditions>
-- Do not use when: <the case that looks similar but needs another receipt — link it>
+- Use when: <observable trigger>
+- Do not use when: <needs a different receipt — link it>
 
 ## Procedure
 
@@ -20,21 +22,19 @@ requires: <ids or state the caller must already have>
 
 ## Parameters
 
-| Name | Typical | Effect on result | Failure if wrong |
+| Name | Typical | Effect | Failure if wrong |
 | --- | --- | --- | --- |
-|  |  |  |  |
 
 ## Verify
 
-`onshape_measure` on the element; success means `result.bodies == 1` and a bbox matching
-`<expected>`. Anything else is a failure even when `isError` is null.
+Predicate list, evaluated in order: `<call>` → `<field> == <value>`. Anything else is a failure even
+when `isError` is null.
 
 ## Failure modes
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-|  |  |  |
 
 ## Reference run
 
-`<script or call sequence>`: bodies=<n>, bbox=<x × y × z> mm, volume=<v> mm³.
+`<script or call order>`: bodies=<n>, bbox=<x × y × z> mm, volume=<v> mm³.

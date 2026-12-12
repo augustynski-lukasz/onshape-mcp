@@ -1,57 +1,58 @@
 # Receipts
 
-Executable procedures for an agent driving this server. A receipt tells you **which tool to call,
-with which arguments, in what order, and how to prove it worked**. It is not an explanation of how
-Onshape works and not a tutorial.
+Executable procedures for an agent driving this server. **Detail first, generality above it.**
 
-## Contract
+A receipt states which tool to call, with which arguments, in what order, and how to prove the
+result. Nothing here explains Onshape for its own sake.
 
-A receipt is valid only if all of these hold:
+## Layers
 
-1. **Executable.** Every step names a tool of this server (`onshape_*`) and the arguments it needs.
-   No "then create a loft" — the call and its argument shape are written out.
-2. **Verifiable.** It ends with predicates you can evaluate (`measure.bodies == 1`, bbox, volume)
-   and a reference run to compare against. A receipt with no numbers is a hypothesis.
-3. **Failure-aware.** It lists symptom → cause → fix triples you will actually hit. Silent failures
-   are the norm here: most mistakes return `isError: null` and `bodies: 0`.
-4. **Generic or explicitly specific.** If the procedure applies to a class of parts it must not
-   mention a particular model; if it solves one narrow problem, that is stated in `applies_to`.
-5. **English, imperative.** Tool names, parameter names and identifiers verbatim.
+Read upward, never downward: a general receipt never repeats what a more specific one says — it
+links to it.
 
-## Anatomy
+| Layer | Prefix | Contains | May depend on |
+| --- | --- | --- | --- |
+| 1 | `ref-` | one fact or one measured rule: a payload table, a formula, a decision table | nothing |
+| 2 | `proc-` | one operation: a call sequence plus its verification | `ref-` only |
+| 3 | `app-` | a whole part or a whole task, end to end | `proc-` and `ref-` |
 
-```
-# <imperative outcome>
+Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `requires:` and
+`depends_on:` in its header. A `depends_on` entry is a hard prerequisite, not a suggestion.
 
-applies_to: generic | specific: <the narrow problem>
-tools: onshape_a, onshape_b
-requires: <preconditions, e.g. an existing Part Studio id>
+## Layered index
 
-## When to use / not use
-## Procedure        numbered calls with argument shapes
-## Parameters      name | typical value | effect | failure if wrong
-## Verify          calls + predicates for success
-## Failure modes   symptom | cause | fix
-## Reference run   baseline numbers from a real build
-```
+**Layer 1 — reference detail**
 
-`_TEMPLATE.md` is the copy source.
-
-## Index
-
-| File | Scope | Solves |
+| File | Scope | Holds |
 | --- | --- | --- |
-| `sketch-closed-profile.md` | generic | a closed profile built from curves that survives extrude and loft |
-| `loft-multi-section.md` | generic | chaining 3+ sections without a silent empty result |
-| `pattern-a-body-about-an-axis.md` | generic | N instances by rotation instead of mirror + rebuild |
-| `learn-an-entity-encoding.md` | generic | deriving the payload of an unknown sketch entity |
-| `hub-with-planar-faces.md` | specific | a rotating part with a flat mounting flange and curved blades |
-| `diagnose-rate-limit-429.md` | specific | `429 Too many requests` on `/features` |
+| `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
+| `ref-loft-section-rules.md` | generic | the measured rules for what a multi-section loft accepts |
+| `ref-hub-clearance.md` | specific | the z-extent formula that keeps a blade inside a hub of given thickness |
+| `ref-api-rate-limits.md` | specific | the three counters, the headers, and the `curl` that reads them |
 
-## Writing a new one
+**Layer 2 — procedures**
 
-- Start from the working script in `~/bin/`; strip it to the calls that carry the result.
-- Record the failure you actually hit, in the words the API returned.
-- Prefer one hard predicate over three soft observations.
-- If the procedure needs a number you had to derive (a clearance, a z-extent), put the formula in
-  `Parameters`, not in prose.
+| File | Scope | Depends on |
+| --- | --- | --- |
+| `proc-closed-profile.md` | generic | `ref-sketch-entity-payloads` |
+| `proc-multi-section-loft.md` | generic | `ref-loft-section-rules`, `proc-closed-profile` |
+| `proc-radial-pattern.md` | generic | — |
+| `proc-discover-entity-encoding.md` | generic | `ref-api-rate-limits` |
+
+**Layer 3 — applications**
+
+| File | Scope | Depends on |
+| --- | --- | --- |
+| `app-hub-with-curved-blades.md` | specific | `ref-hub-clearance`, `proc-closed-profile`, `proc-multi-section-loft`, `proc-radial-pattern` |
+
+## Rules for a receipt
+
+1. **Executable.** Each step names an `onshape_*` tool and the arguments it needs.
+2. **Verifiable.** It ends in predicates (`measure.bodies == 1`, bbox, volume) and a reference run.
+   `isError: null` is not evidence of anything.
+3. **Failure-aware.** Symptom → cause → fix for the failures that actually occur here; most mistakes
+   return no error at all and simply produce `bodies: 0`.
+4. **Single layer.** If a section starts explaining another layer, move it down and link.
+5. **English, imperative.** Tool and parameter names verbatim.
+
+`_TEMPLATE.md` carries the required skeleton.
