@@ -56,7 +56,7 @@ building on it.
 
 | `cplaneType` | Use |
 | --- | --- |
-| `CURVE_POINT` | plane at a point of a curve, oriented by the curve — the profile plane for a sweep |
+| `CURVE_POINT` | plane at a point of a curve — needs the curve **and** a point, see below |
 | `TANGENT_PLANE` | plane tangent to a face at a point |
 | `PLANE_POINT`, `LINE_ANGLE`, `LINE_POINT`, `THREE_POINT`, `MID_PLANE` | the rest of the UI's plane menu |
 
@@ -66,12 +66,21 @@ building on it.
             "entities": {"query": "query = qCreatedBy(id + \"<curveFeatureId>\", EntityType.EDGE);"}}}
 ```
 
-The same plane can be made through the dedicated tool, with either form of selection:
+**A curve-point plane needs a curve and a point.** Passing only the curve creates a feature that
+looks fine from the API (it returns a `featureId`) and sits in ERROR in the UI:
+*"Curve point plane requires a curve and a point"*. The working selection is a union of the curve's
+edge and one of its vertices:
 
 ```json
-{"type": "curve_point", "entities": ["<curveFeatureId>"]}                    // ids
-{"type": "curve_point", "entity_query": "query = qCreatedBy(id + \"<fid>\", EntityType.EDGE);"}  // query
+{"type": "curve_point",
+ "curve_feature": "<curveFeatureId>"}
 ```
+
+which the builder expands to
+`query = qUnion([qCreatedBy(id + "<fid>", EntityType.EDGE), qNthElement(qCreatedBy(id + "<fid>", EntityType.VERTEX), 0)]);`
+
+A sketch created on the resulting plane solves — that, not the feature id, is the proof the plane is
+usable.
 
 A sketch created on that plane (`plane_feature: "<cPlaneFeatureId>"`) lands at the curve start.
 
@@ -115,7 +124,10 @@ Remaining hypotheses, in order:
 
 - Two cylinders (Ø40 axis Y, Ø30 axis X) → `intersectionCurve` OK, curve length **49.44 mm** measured
   with `evLength`.
-- `cPlane` `CURVE_POINT` on that curve → OK.
+- `cPlane` `CURVE_POINT` with only the curve → feature created, **ERROR in the UI**
+  (*"requires a curve and a point"*).
+- `cPlane` `CURVE_POINT` with curve + first vertex (`curve_feature`) → a circle sketched on it
+  solves `UNDERDEFINED`.
 - Circle Ø6 sketched on that plane, sweep along the curve → accepted, **no body added**
   (measure stayed at 196 350 mm³, two bodies).
 - The same with a `PIERCE` from the circle's centre to the curve → identical result, so the relation

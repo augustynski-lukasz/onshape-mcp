@@ -175,15 +175,22 @@ class Checker:
 
         plane = self.do("onshape_construction_plane", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "type": "curve_point",
-            "entity_query": f'query = qCreatedBy(id + "{curve_id}", EntityType.EDGE);',
-            "name": "pl-cp"})
+            "curve_feature": curve_id, "name": "pl-cp"})
         plane_id = plane.get("result", {}).get("featureId")
-        self.record("onshape_construction_plane", bool(plane_id), f"featureId={plane_id}")
         if not plane_id:
+            self.record("onshape_construction_plane", False, "no feature id")
             return
+        # a feature id is not proof: the plane only counts if a sketch lands on it and solves
         wire = self.do("onshape_sketch_circle", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
             "plane_feature": plane_id, "center": [0, 0], "radius": 3, "name": "wire"})
+        info = self.mcp.call("onshape_get_sketch_info", {
+            "doc": self.doc, "ws": self.ws, "elem": elem,
+            "sketch": wire["result"]["featureId"]})[1]
+        status = ((info.get("result", {}).get("sketches") or [{}])[0].get("sketchSolveStatus"))
+        self.record("onshape_construction_plane", bool(status), f"sketch on plane: {status}")
+        if not status:
+            return
         before = self.measure(elem).get("bodies", 0)
         self.do("onshape_sweep", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                         "profile": wire["result"]["featureId"],

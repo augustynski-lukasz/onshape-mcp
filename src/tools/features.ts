@@ -719,6 +719,13 @@ export const featureTools: ToolDef[] = [
         .enum(["offset", "plane_point", "line_angle", "line_point", "three_point", "mid_plane", "curve_point", "tangent_plane"])
         .describe("Plane type."),
       entities: z.array(z.string()).optional().describe("Ids of the base plane, curve, face or points."),
+      curve_feature: z
+        .string()
+        .optional()
+        .describe(
+          "For curve_point: the feature that made the curve. The builder then supplies the curve plus its first " +
+            "vertex, because Onshape rejects a curve-point plane that carries only the curve.",
+        ),
       entity_query: z.string().optional().describe("FeatureScript query instead of ids."),
       offset: z.number().optional().describe(`Offset in ${unitName()} (offset type).`),
       angle: z.number().optional().describe("Angle in degrees (line_angle type)."),
@@ -739,6 +746,7 @@ export const featureTools: ToolDef[] = [
             | "TANGENT_PLANE",
           ids: args.entities,
           query: args.entity_query,
+          curveFeatureId: args.curve_feature,
           offset: args.offset,
           angle: args.angle,
           flipNormal: args.flip_normal,

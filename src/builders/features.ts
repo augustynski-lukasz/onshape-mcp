@@ -548,14 +548,31 @@ export function buildConstructionPlane(input: {
     | "TANGENT_PLANE";
   ids?: string[];
   query?: string;
+  /** `CURVE_POINT` needs a curve **and** a point on it; a single curve is rejected by Onshape with
+   *  "Curve point plane requires a curve and a point". Given the feature that made the curve, the
+   *  builder supplies the curve plus its first vertex. */
+  curveFeatureId?: string;
   offset?: number;
   angle?: number;
   flipNormal?: boolean;
   width?: number;
   height?: number;
 }): Feature {
+  let entities: Feature;
+  if (input.query) {
+    entities = pQuery("entities", { queryString: input.query });
+  } else if (input.curveFeatureId) {
+    const fid = input.curveFeatureId;
+    entities = pQuery("entities", {
+      queryString:
+        `query = qUnion([qCreatedBy(id + "${fid}", EntityType.EDGE), ` +
+        `qNthElement(qCreatedBy(id + "${fid}", EntityType.VERTEX), 0)]);`,
+    });
+  } else {
+    entities = pQuery("entities", { deterministicIds: input.ids ?? [] });
+  }
   return featureCall("cPlane", input.name ?? "Plane", [
-    input.query ? pQuery("entities", { queryString: input.query }) : pQuery("entities", { deterministicIds: input.ids ?? [] }),
+    entities,
     pEnum("cplaneType", "CPlaneType", input.type),
     pQuantity("offset", input.offset ?? 0, unitWord(), {}),
     pQuantity("angle", input.angle ?? 0, "deg", {}),

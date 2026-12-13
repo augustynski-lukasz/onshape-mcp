@@ -21,6 +21,16 @@ python3 scripts/verify-tools.py --doc <did> --ws <wsid>
 | `onshape_wrap` | volume changes by the wrapped pattern | 283 743 → **283 743 mm³** | **FAIL** |
 | `rib` (native, via `add_spec_feature`) | volume grows by the rib | 200 000 → **200 000 mm³** | **FAIL** |
 
+**4 of 7 passed.**
+
+> **Correction (same day).** The `construction_plane` PASS in the table above was too generous: it
+> checked only that a feature id came back. The plane in that studio is in fact in ERROR —
+> *"Curve point plane requires a curve and a point"* — because only the curve was passed. A
+> curve-point plane needs **both**. The tool now takes `curve_feature` and supplies the curve plus
+> its first vertex (`qUnion` of the EDGE and a `qNthElement(…, VERTEX, 0)`), and the check now
+> requires a sketch created on the plane to solve. Re-run: plane PASS (`UNDERDEFINED` sketch on it),
+> sweep still FAIL (`bodies 2 → 2`). So the plane was one real bug, but not the sweep's blocker.
+
 **4 of 7 passed.** The three failures are all the same failure mode: the feature is accepted and
 silently does nothing.
 
@@ -36,8 +46,9 @@ silently does nothing.
 
 ## What still fails, and what it means
 
-**`sweep` along a 3D curve** — the profile sits on the plane, the path query resolves (the curve has a
-measured length), and the sweep still adds no body. Ruled out so far: a `PIERCE` relation, `trimEnds`,
+**`sweep` along a 3D curve** — retested with a **valid** plane (sketch on it solves `UNDERDEFINED`)
+and the path still resolves (the curve has a measured length 49.44 mm), and the sweep still adds no
+body. Ruled out so far: a `PIERCE` relation, `trimEnds`,
 `extendToFullPath`, and profile placement through `CURVE_POINT` vs a bare offset plane. The next thing
 to try is the query *class* the sweep wants for its path — `BTMIndividualSketchCurveQuery` rather than
 a generic `BTMIndividualQuery` over `qCreatedBy`.

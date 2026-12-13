@@ -858,3 +858,12 @@ test("delete bodies and intersection curve carry their queries", () => {
   assert.deepEqual(g2.queries[0].deterministicIds, ["JKC"]);
   assert.throws(() => buildIntersectionCurve({ group1: [], group2: ["x"] }), /at least one entity/);
 });
+
+test("a curve-point plane supplies the curve and one of its vertices", () => {
+  const feature = buildConstructionPlane({ name: "pl", type: "CURVE_POINT", curveFeatureId: "Fcurve_1" });
+  const body = feature.feature as Record<string, any>;
+  const entities = body.parameters.find((p: Record<string, any>) => p.parameterId === "entities");
+  const query = entities.queries[0].queryString;
+  assert.match(query, /EntityType\.EDGE/);
+  assert.match(query, /qNthElement\(qCreatedBy\(id \+ "Fcurve_1", EntityType\.VERTEX\), 0\)/);
+});
