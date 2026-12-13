@@ -45,6 +45,17 @@ The surface regenerated in **ERROR** the first time the ids were passed: the U a
 actually cross at their ends. Two horizontal edges plus two vertical edges of the same face work; two
 edges of the same direction do not.
 
+## Limitation of this test (found in review)
+
+The patch is **coincident with an existing side face** — the four boundaries are the edges of a face the
+plate already had. That proves the payload validates and the feature computes an area, but it does not
+show the tool building something the model did not have.
+
+A stronger test is prepared: `scripts/test-boundary-bridge.py` — two 40 × 30 plates 35 mm apart with
+nothing between them, the boundary surface spanning the two facing edges (U) with two free-standing
+sketch lines as rails (V), which must produce a **40 × 35 = 1 400 mm²** wall. It is blocked on the
+features rate limit (`retry-after` ≈ 79 000 s on 2026-12-13) and runs as soon as the window resets.
+
 ## Not exercised
 
 `normal_to_profile`, `tangent_to_profile`, `match_tangent`, `match_curvature` conditions and the
