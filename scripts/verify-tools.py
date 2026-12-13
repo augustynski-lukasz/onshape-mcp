@@ -83,6 +83,16 @@ def unwrap(payload: dict) -> dict:
     return payload.get("result", payload)
 
 
+def sketch_local(matrix: list[float], point: list[float]) -> tuple[float, float]:
+    """World point -> sketch coordinates. `sketchMatrix` is row-major 4x4: axes are columns 0 and 1,
+    the translation sits in m[3], m[7], m[11]. Placing a profile at (0, 0) instead is what makes a
+    sweep along a 3D curve add nothing."""
+    origin = (matrix[3], matrix[7], matrix[11])
+    rel = [point[i] - origin[i] for i in range(3)]
+    return (sum(rel[i] * matrix[i] for i in range(3)),
+            sum(rel[i] * matrix[4 + i] for i in range(3)))
+
+
 class Checker:
     def __init__(self, mcp: Mcp, doc: str, ws: str) -> None:
         self.mcp = mcp
@@ -181,16 +191,28 @@ class Checker:
             self.record("onshape_construction_plane", False, "no feature id")
             return
         # a feature id is not proof: the plane only counts if a sketch lands on it and solves
-        wire = self.do("onshape_sketch_circle", {
+        probe = self.do("onshape_sketch_circle", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
-            "plane_feature": plane_id, "center": [0, 0], "radius": 3, "name": "wire"})
+            "plane_feature": plane_id, "center": [0, 0], "radius": 0.5, "name": "probe"})
         info = self.mcp.call("onshape_get_sketch_info", {
             "doc": self.doc, "ws": self.ws, "elem": elem,
-            "sketch": wire["result"]["featureId"]})[1]
-        status = ((info.get("result", {}).get("sketches") or [{}])[0].get("sketchSolveStatus"))
+            "sketch": probe["result"]["featureId"]})[1]
+        sketches = info.get("result", {}).get("sketches") or []
+        probe_info = next((s for s in sketches if s.get("featureId") == probe["result"]["featureId"]), sketches[0])
+        status = probe_info.get("sketchSolveStatus")
         self.record("onshape_construction_plane", bool(status), f"sketch on plane: {status}")
         if not status:
             return
+        # the profile must sit at the curve start in SKETCH coordinates, not at (0, 0)
+        start = self.mcp.call("onshape_eval_featurescript", {
+            "doc": self.doc, "ws": self.ws, "elem": elem,
+            "script": 'function(context is Context, queries) { return evVertexPoint(context, {"vertex" : '
+                      f'qNthElement(qCreatedBy(makeId("{curve_id}"), EntityType.VERTEX), 0)}}); }}'})[1]
+        point = start.get("result", {}).get("value")
+        u, v = sketch_local(probe_info["sketchMatrix"], list(point))
+        wire = self.do("onshape_sketch_circle", {
+            "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
+            "plane_feature": plane_id, "center": [u * 1000, v * 1000], "radius": 3, "name": "wire"})
         before = self.measure(elem).get("bodies", 0)
         self.do("onshape_sweep", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                         "profile": wire["result"]["featureId"],

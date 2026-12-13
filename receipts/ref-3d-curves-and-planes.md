@@ -11,8 +11,9 @@ depends_on: ref-feature-payload-skeletons
 Verified (2026-12-13, `docs/verification-report.md`): making a 3D curve (length 49.44 mm measured),
 placing a plane on it, and deleting bodies. A construction plane accepts **either** a plain id list or
 a `qCreatedBy` query.
-**Not** verified: sweeping a profile along that curve — the sweep is accepted and produces no body
-(see "Open gap"). Everything else here is measured.
+Sweeping along the curve also works — see [`app-pipe-along-3d-curve.md`](app-pipe-along-3d-curve.md):
+the profile has to be placed at the curve point **in sketch coordinates**, because a sketch keeps the
+global coordinate system.
 
 ## When to use / not to use
 
@@ -84,7 +85,13 @@ usable.
 
 A sketch created on that plane (`plane_feature: "<cPlaneFeatureId>"`) lands at the curve start.
 
-## Open gap
+## Resolved: the sweep needed a coordinate transform, not a different query
+
+The sweep was never the problem. A sketch on a construction plane keeps the **global** axes, so a
+profile at `(0, 0)` sits at the document origin; project the curve point into sketch coordinates and
+the sweep produces a body immediately (bodies 2 → 3, volume +1 398 mm³ vs analytic 1 398 mm³).
+
+## Open gap (historical)
 
 The sweep along that curve was accepted (`creationApplied: true`) and added no body: after it, the
 measure reported the same two cylinders (196 350 mm³ = π·20²·100 + π·15²·100) and no tube.

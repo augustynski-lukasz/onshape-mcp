@@ -29,6 +29,7 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 | `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
 | `ref-feature-payload-skeletons.md` (tools) | generic | `onshape_split` verified; `onshape_rib`, `onshape_wrap`, `onshape_fill`, `onshape_boundary_surface` built from skeletons, unverified |
 | `ref-3d-curves-and-planes.md` | generic | make a 3D curve, measure it, put a plane on it — sweep along it still open |
+| `app-pipe-along-3d-curve.md` | app | pipe that follows the intersection of two surfaces; the profile must be placed in sketch coordinates |
 | `app-emboss-with-wrap.md` | app | wrap a flat pattern onto a curved face (ADD/REMOVE); tool built, run still a no-op |
 | `app-ribbed-bracket.md` | app | ribbed bracket with a fallback that avoids the broken `rib` feature |
 | `app-threaded-shaft.md` | app | turned shaft with the native `externalThread`, including its standard-branch trap |

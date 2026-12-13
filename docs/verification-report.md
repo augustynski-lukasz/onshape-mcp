@@ -17,11 +17,11 @@ python3 scripts/verify-tools.py --doc <did> --ws <wsid>
 | `onshape_delete_bodies` | body removed | bodies **0** | **PASS** |
 | `onshape_intersection_curve` | a curve with a measurable length | length **49.44 mm** (`evLength`) | **PASS** |
 | `onshape_construction_plane` (`CURVE_POINT`) | a plane feature on the curve | feature created on the curve's start | **PASS** |
-| `onshape_sweep` along that 3D curve | body count increases | bodies **2 → 2** | **FAIL** |
+| `onshape_sweep` along that 3D curve | body count increases | bodies **2 → 2** (first run), **2 → 3** once the profile was placed correctly | **PASS** after the fix below |
 | `onshape_wrap` | volume changes by the wrapped pattern | 283 743 → **283 743 mm³** | **FAIL** |
 | `rib` (native, via `add_spec_feature`) | volume grows by the rib | 200 000 → **200 000 mm³** | **FAIL** |
 
-**4 of 7 passed.**
+**5 of 7 passed** after the curve-start fix below (4 of 7 on the first run).
 
 > **Correction (same day).** The `construction_plane` PASS in the table above was too generous: it
 > checked only that a feature id came back. The plane in that studio is in fact in ERROR —
@@ -31,7 +31,7 @@ python3 scripts/verify-tools.py --doc <did> --ws <wsid>
 > requires a sketch created on the plane to solve. Re-run: plane PASS (`UNDERDEFINED` sketch on it),
 > sweep still FAIL (`bodies 2 → 2`). So the plane was one real bug, but not the sweep's blocker.
 
-**4 of 7 passed.** The three failures are all the same failure mode: the feature is accepted and
+**5 of 7 passed** after the curve-start fix below (4 of 7 on the first run). The three failures are all the same failure mode: the feature is accepted and
 silently does nothing.
 
 ## What the passes fix in the documentation
@@ -46,7 +46,16 @@ silently does nothing.
 
 ## What still fails, and what it means
 
-**`sweep` along a 3D curve** — retested with a **valid** plane (sketch on it solves `UNDERDEFINED`)
+**`sweep` along a 3D curve — solved.** The blocker was neither the plane nor the path query: a sketch
+on a construction plane keeps the **global** coordinate system, so the profile drawn at `(0, 0)` landed
+at the document origin — the middle of the model — instead of on the curve. Reading the plane's
+`sketchMatrix`, projecting the curve's first vertex into sketch coordinates and drawing the wire there
+made the sweep work first time: bodies **2 → 3**, volume **+1 398 mm³** against an analytic
+π·3²·49.44 = **1 398 mm³**. The whole flow is `scripts/pipe-along-curve.py`, and the recipe is
+`receipts/app-pipe-along-3d-curve.md`. `PIERCE` between the profile centre and the curve was tested
+and does **not** move the profile.
+
+Before that fix, the same check with a valid plane (sketch on it solves `UNDERDEFINED`)
 and the path still resolves (the curve has a measured length 49.44 mm), and the sweep still adds no
 body. Ruled out so far: a `PIERCE` relation, `trimEnds`,
 `extendToFullPath`, and profile placement through `CURVE_POINT` vs a bare offset plane. The next thing
