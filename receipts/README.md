@@ -88,15 +88,27 @@ Regenerate this index whenever a receipt is added — the tables below are built
 
 | File | Verified | Holds |
 | --- | --- | --- |
+| [`tools/boolean.md`](tools/boolean.md) | partly | boolean — combine bodies |
 | [`tools/boundary-surface.md`](tools/boundary-surface.md) | partly | boundary surface — fit one surface to a four-sided boundary |
 | [`tools/chamfer.md`](tools/chamfer.md) | yes | chamfer — bevel an edge |
+| [`tools/delete-bodies.md`](tools/delete-bodies.md) | yes | delete bodies — remove construction solids |
 | [`tools/draft.md`](tools/draft.md) | yes | draft — taper faces away from a neutral plane |
 | [`tools/extrude.md`](tools/extrude.md) | yes | extrude — push a sketch region into a solid |
 | [`tools/fill.md`](tools/fill.md) | yes | fill — close an opening with a surface patch |
 | [`tools/fillet.md`](tools/fillet.md) | yes | fillet — round an edge or a corner |
+| [`tools/helix.md`](tools/helix.md) | yes | helix — the curve a spring or a thread follows |
+| [`tools/hole.md`](tools/hole.md) | no | hole — cut a hole with a sketched profile |
+| [`tools/loft.md`](tools/loft.md) | yes | loft — build a solid through a series of profiles |
+| [`tools/mirror.md`](tools/mirror.md) | no | mirror — reflect a body or a feature about a plane |
+| [`tools/move-face.md`](tools/move-face.md) | yes | move face — offset, rotate or translate a face |
+| [`tools/pattern.md`](tools/pattern.md) | partly | pattern — repeat a feature or a body |
 | [`tools/revolve.md`](tools/revolve.md) | yes | revolve — spin a profile around an axis |
+| [`tools/rib.md`](tools/rib.md) | no | rib — a thin wall standing on an existing body |
 | [`tools/shell.md`](tools/shell.md) | yes | shell — hollow a body, optionally leaving a face open |
+| [`tools/split.md`](tools/split.md) | yes | split — cut a body with a plane or a surface |
+| [`tools/sweep.md`](tools/sweep.md) | yes | sweep — drag a profile along a path |
 | [`tools/thicken.md`](tools/thicken.md) | yes | thicken — turn a sketch region into a wall of a given thickness |
+| [`tools/wrap.md`](tools/wrap.md) | no | wrap — project faces onto a curved surface |
 
 ## Rules for a receipt
 
