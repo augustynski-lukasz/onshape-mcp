@@ -1,10 +1,12 @@
 # Onshape MCP server
 
-> **Fork notes** (augustynski-lukasz/onshape-mcp): lengths are millimetres by default —
-> see [Length unit](#length-unit); set `ONSHAPE_LENGTH_UNIT=in` for upstream behaviour.
+> **Fork notes** (augustynski-lukasz/onshape-mcp): lengths are millimetres by default — see
+> [Length unit](#length-unit); set `ONSHAPE_LENGTH_UNIT=in` for upstream behaviour. The fork carries
+> **105 tools**, a `specs/` catalogue of every native feature parameter, a `receipts/` library of
+> measured procedures, and a verification pass that checks results by measurement instead of status
+> codes. See [Why this fork exists](#why-this-fork-exists).
 
-
-Drive [Onshape](https://www.onshape.com) CAD from an AI assistant. 93 tools for
+Drive [Onshape](https://www.onshape.com) CAD from an AI assistant. 105 tools for
 documents, part studios, sketching, solid features, assemblies, drawings,
 measurement and export — and no setup beyond installing it: the first tool call
 that needs Onshape opens a browser and asks you to connect.
@@ -18,6 +20,62 @@ that needs Onshape opens a browser and asks you to connect.
 
 The assistant sketches it, extrudes it, fillets the edges, measures the result,
 renders it back into the conversation, and exports an STL you can print.
+
+## Why this fork exists
+
+This fork was built to design real parts **conversationally** — describe the part in chat, have the
+assistant build it feature by feature, measure it, and iterate until the numbers match the intent.
+That workflow fails in a specific way: a CAD API happily accepts a payload, reports success, and
+changes nothing. The part looks built, the volume says otherwise.
+
+So the fork is organised around one rule: **a feature is not done until a measurement says so.** Every
+procedure in `receipts/` carries a reference run with real numbers — volumes in mm³, body counts,
+bounding boxes — and the failure modes were found by hitting them, not by reading documentation. A
+typical entry reads "this call returned OK and added no body, the cause was X", and the receipt for a
+loft guide exists precisely because the guide was silently ignored for an afternoon.
+
+Two consequences shaped the code:
+
+- **Parameters come from the API, not from guesswork.** `onshape_list_feature_types` and
+  `onshape_describe_feature` read the Part Studio's own feature specs, and `onshape_add_spec_feature`
+  turns plain `{parameterId: value}` pairs into correct payloads, so the ~90 native features without a
+  dedicated tool are reachable without hand-writing BTM objects.
+- **Geometry is built from curves, not polylines.** Ellipses, conics, splines and their arcs are
+  first-class sketch entities, sketches carry relations (`coincident`, `parallel`, `perpendicular`,
+  `tangent`, `pierce`, …), and a filleted rectangle keeps an editable radius per corner instead of an
+  `EQUAL` relation that blocks editing one of them.
+
+## What the fork adds over upstream
+
+| Area | Addition |
+| --- | --- |
+| Units | `ONSHAPE_LENGTH_UNIT` (millimetres by default), angles in degrees |
+| Sketch entities | ellipse and elliptical arc, conic, interpolated spline, Bézier/B-spline, point |
+| Sketch relations | `coincident`, `parallel`, `perpendicular`, `horizontal`, `vertical`, `tangent`, `pierce` |
+| Rectangles | rounded corners in the form the UI stores them (`visualSharp` point, trimmed lines, tangent relations), a `RADIUS` per corner with no `EQUAL`, dimensions between opposite sides, origin anchoring |
+| Circles | centre or three-point construction, radius/diameter dimension, origin pin |
+| Features | native helix, sweep with twist (turns/angle/pitch) and profile control, loft with guide curves and end conditions, split, wrap, fill, boundary surface, construction planes of every type, intersection curve, delete bodies |
+| Discovery | `onshape_list_feature_types`, `onshape_describe_feature`, `onshape_add_spec_feature` |
+| Knowledge | `specs/` (97 parameter tables generated from the API), `receipts/` (measured procedures), `docs/recipe-candidates.md` (researched, not yet verified) |
+| Verification | `scripts/verify-tools.py` — builds the smallest model that exercises a tool and reports PASS/FAIL from the measurement, not from the status code |
+
+## Installing the fork
+
+The published package is upstream's. To use this fork, clone it and point your client at `run.sh`:
+
+```json
+{
+  "mcpServers": {
+    "onshape": {
+      "command": "/path/to/onshape-mcp/run.sh",
+      "env": { "ONSHAPE_LENGTH_UNIT": "mm" }
+    }
+  }
+}
+```
+
+Credentials live in the environment (`ONSHAPE_ACCESS_KEY` / `ONSHAPE_SECRET_KEY`) or in the
+credential store the first-run sign-in fills; nothing is written to the repository.
 
 ## Install
 
