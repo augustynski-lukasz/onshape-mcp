@@ -101,3 +101,15 @@ exactly the hole.
 report solids only — after a successful fill both said "1 body, 32 000 mm³, no change". The patch had
 to be counted with `qBodyType(qCreatedBy(makeId(fid), EntityType.BODY), BodyType.SHEET)` and `evArea`.
 `qAllModifiableSolidBodies()` also skips sheets; `qEverything(EntityType.BODY)` sees them.
+
+## Tool-by-tool tests — boundary surface (2026-12-13)
+
+`onshape_boundary_surface`: PASS, after a payload that could never validate. The `featurespecs` dump
+for `boundarySurface` settled it — the profile array is `BTParameterSpecArray-2600` and each item has
+FIVE parameters, the last being **`uDirection`**; four parameters answer "does not match its feature
+spec". Also: the condition default is `DEFAULT` (not `NONE`), the query filter is `null`, `uReference`
+is an empty query list, and `asVersion` is not part of the spec.
+
+Measured: 40 × 30 × 10 plate, the four edges of one side face (two horizontal as U, two vertical as V)
+→ one sheet body of **400 mm²**. Profiles that do not cross regenerate in ERROR, which is the failure
+mode to expect next time.

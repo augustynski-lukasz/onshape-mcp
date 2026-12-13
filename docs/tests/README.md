@@ -12,6 +12,7 @@ single thing.
 | `onshape_revolve` | [revolve.md](revolve.md) | PASS — 100 531 mm³ tube |
 | `onshape_chamfer` | [chamfer.md](chamfer.md) | PASS — 64 000 → 63 500 mm³ |
 | `onshape_fill` | [fill.md](fill.md) | PASS — 1 sheet body, 400 mm² patch |
+| `onshape_boundary_surface` | [boundary-surface.md](boundary-surface.md) | PASS — 1 sheet body, 400 mm² |
 
 Run a check with:
 

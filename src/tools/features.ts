@@ -457,7 +457,7 @@ export const featureTools: ToolDef[] = [
         .array(
           z.object({
             ids: z.array(z.string().min(1)).min(1),
-            condition: z.enum(["none", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"]).optional(),
+            condition: z.enum(["default", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"]).optional(),
             magnitude: z.number().optional(),
           }),
         )
@@ -467,7 +467,7 @@ export const featureTools: ToolDef[] = [
         .array(
           z.object({
             ids: z.array(z.string().min(1)).min(1),
-            condition: z.enum(["none", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"]).optional(),
+            condition: z.enum(["default", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"]).optional(),
             magnitude: z.number().optional(),
           }),
         )

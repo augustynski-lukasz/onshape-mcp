@@ -481,6 +481,16 @@ export function buildBoundarySurface(input: {
   if (!input.uProfiles.length || !input.vProfiles.length) {
     throw new Error("Boundary surface needs at least one U and one V profile.");
   }
+  // A profile item is four parameters, and the query lists carry an EDGE filter while `uReference`
+  // is an EMPTY list — an individual query with no ids is rejected as "does not match its feature
+  // spec".
+  const queryList = (parameterId: string, ids: string[]) => ({
+    btType: "BTMParameterQueryList-148",
+    parameterId,
+    parameterName: "",
+    queries: ids.length ? [{ btType: "BTMIndividualQuery-138", deterministicIds: ids }] : [],
+    filter: null,
+  });
   const items = (
     prefix: "u" | "v",
     profiles: typeof input.uProfiles,
@@ -488,15 +498,12 @@ export function buildBoundarySurface(input: {
     profiles.map((profile) => ({
       btType: "BTMArrayParameterItem-1843",
       parameters: [
-        {
-          btType: "BTMParameterQueryList-148",
-          parameterId: `${prefix}ProfileEntities`,
-          parameterName: "",
-          queries: [{ btType: "BTMIndividualQuery-138", deterministicIds: profile.ids }],
-        },
-        pEnum(`${prefix}Condition`, "BSurfEndDerivativeType", profile.condition ?? "NONE"),
+        queryList(`${prefix}ProfileEntities`, profile.ids),
+        pEnum(`${prefix}Condition`, "BSurfEndDerivativeType", profile.condition ?? "DEFAULT"),
         pQuantity(`${prefix}Magnitude`, profile.magnitude ?? 1, "", {}),
-        pQuery(`${prefix}Reference`, { deterministicIds: profile.referenceIds ?? [] }),
+        queryList(`${prefix}Reference`, profile.referenceIds ?? []),
+        // the item spec has five parameters; uDirection (empty) is the one that is easy to miss
+        queryList(`${prefix}Direction`, []),
       ],
     }));
   return featureCall("boundarySurface", input.name ?? "Boundary surface", [
@@ -504,8 +511,9 @@ export function buildBoundarySurface(input: {
     { btType: "BTMParameterArray-2025", parameterId: "uProfilesArray", parameterName: "", items: items("u", input.uProfiles) },
     { btType: "BTMParameterArray-2025", parameterId: "vProfilesArray", parameterName: "", items: items("v", input.vProfiles) },
     pBool("showIsocurves", input.showIsocurves ?? false),
-    pQuantity("curveCount", 0, "", {}),
+    pQuantity("curveCount", 10, "", { isInteger: true }),
     pBool("defaultSurfaceScope", input.merge ?? false),
+    pQuery("booleanSurfaceScope", { deterministicIds: [] }),
   ]);
 }
 

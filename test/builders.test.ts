@@ -796,16 +796,20 @@ test("a boundary surface writes both profile arrays with their conditions", () =
   const body = feature.feature as Record<string, any>;
   const u = body.parameters.find((p: Record<string, any>) => p.parameterId === "uProfilesArray");
   const item = u.items[0].parameters;
+  // five parameters — uDirection is the one that is easy to miss, and its absence is rejected as
+  // "Parameter uProfilesArray … does not match its feature spec"
   assert.deepEqual(item.map((p: Record<string, any>) => p.parameterId), [
     "uProfileEntities",
     "uCondition",
     "uMagnitude",
     "uReference",
+    "uDirection",
   ]);
   assert.equal(item[1].enumName, "BSurfEndDerivativeType");
   assert.equal(item[1].value, "MATCH_CURVATURE");
   assert.equal(item[2].expression, "2");
-  assert.deepEqual(item[3].queries[0].deterministicIds, []);
+  assert.deepEqual(item[3].queries, []);
+  assert.equal(item[0].filter, null);
 });
 
 test("a sweep can follow a curve feature instead of a sketch", () => {
