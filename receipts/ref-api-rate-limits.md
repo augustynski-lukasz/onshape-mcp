@@ -60,6 +60,12 @@ after the POST to read `featureStatus` (`validateFeature` → `getFeatures`), so
 validation enabled is a POST plus a GET on the same endpoint family. Pass `validate: false` for batch
 builds and verify with `bodydetails`/`massproperties` instead — those sit in different buckets.
 
+`ONSHAPE_VALIDATE=0` in the server environment makes that the default for every write, and the
+per-tool test scripts set it. What is lost: `featureStatus` is no longer read back, so a feature that
+regenerates in ERROR or does nothing only shows up in the measurement (or in the UI). What is kept:
+one call per write instead of two, and the option to check a batch manually at the end with a single
+`onshape_get_features`.
+
 **Same hour, five endpoints (2026-12-13).** `GET /features` → `429`, remaining 0,
 `retry-after: 992` (~16 min); `…/bodydetails` → `200`, remaining **473 of 500**;
 `…/massproperties` → `200`, remaining **3000**; `…/shadedviews` → `200`, remaining **500**;

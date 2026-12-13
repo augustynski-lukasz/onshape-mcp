@@ -31,10 +31,14 @@ export async function addPartStudioFeature(
     const featureId = featureIdOf(response);
     const summary: FeatureWriteSummary = { featureId, creationApplied: true };
 
-    if (args.validate !== false && !featureId) {
+    // `validate` re-reads the whole feature list, which is the same rate-limit bucket as the write
+    // itself: a validated write costs two calls. ONSHAPE_VALIDATE=0 turns it off by default for a
+    // batch build, where geometry is measured afterwards anyway and the user can check in the UI.
+    const validate = args.validate ?? process.env.ONSHAPE_VALIDATE !== "0";
+    if (validate && !featureId) {
       return featureWriteResult(ctx, summary, response, "Cannot verify regeneration: add-feature response has no featureId.");
     }
-    if (args.validate !== false && featureId) {
+    if (validate && featureId) {
       try {
         summary.validation = await api.partStudios.validateFeature(target.doc, target.ws, target.elem, featureId);
       } catch (error) {
@@ -42,7 +46,7 @@ export async function addPartStudioFeature(
         return featureWriteResult(ctx, summary, response, message);
       }
     }
-    if (args.validate === false) summary.validationSkipped = true;
+    if (!validate) summary.validationSkipped = true;
     return featureWriteResult(ctx, summary, response);
   } catch (error) {
     return toolError(error);

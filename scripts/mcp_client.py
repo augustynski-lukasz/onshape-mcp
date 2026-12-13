@@ -12,7 +12,9 @@ TESTS_FOLDER = "22d43a893b69da87fba47a3a"
 
 class Mcp:
     def __init__(self, client: str = "tool-test") -> None:
-        env = dict(os.environ, ONSHAPE_MCP_MAX_RESPONSE_BYTES="8000000")
+        # The per-tool tests verify with bodydetails/massproperties, so the post-write validation
+        # read is wasted: it costs a second call in the same rate-limit bucket as the write itself.
+        env = dict(os.environ, ONSHAPE_MCP_MAX_RESPONSE_BYTES="8000000", ONSHAPE_VALIDATE="0")
         self.p = subprocess.Popen(
             [RUN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, env=env
         )
