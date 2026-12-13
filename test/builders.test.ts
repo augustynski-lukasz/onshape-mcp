@@ -905,3 +905,11 @@ test("fill sends the full parameter list and three-parameter edge items", () => 
   const itemIds = (item?.parameters ?? []).map((p: any) => p.parameterId);
   assert.deepEqual(itemIds, ["continuity", "adjacentFaces", "entities"]);
 });
+
+test("wrap carries a merge scope and the boolean scope query", () => {
+  const f = buildWrap({ sourceIds: ["JHA"], destinationIds: ["JHB"], operationType: "REMOVE" });
+  const params = parametersOf(f as any);
+  assert.equal(params.find((p) => p.parameterId === "defaultScope")?.value, true,
+    "an ADD/REMOVE wrap without a scope has no target body");
+  assert.ok(params.find((p) => p.parameterId === "booleanScope"), "booleanScope must be present");
+});

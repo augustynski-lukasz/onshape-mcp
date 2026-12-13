@@ -404,6 +404,8 @@ export function buildWrap(input: {
   flipAlignment?: boolean;
   trim?: boolean;
   oppositeDirection?: boolean;
+  defaultScope?: boolean;
+  booleanScopeIds?: string[];
 }): Feature {
   if (!input.sourceIds.length || !input.destinationIds.length) {
     throw new Error("Wrap needs at least one source face/curve and one destination face.");
@@ -426,7 +428,10 @@ export function buildWrap(input: {
     pBool("vShiftOppositeDirection", false),
     pQuantity("thickness", input.thickness ?? unitDefault(2, 0.1), unitWord(), {}),
     pBool("oppositeDirection", input.oppositeDirection ?? true),
-    pBool("defaultScope", false),
+    // Without a merge scope an ADD/REMOVE wrap has no target body and regenerates OK while changing
+    // nothing — the same silent no-op class as rib with a parallel extrusion direction.
+    pBool("defaultScope", input.defaultScope ?? true),
+    pQuery("booleanScope", { deterministicIds: input.booleanScopeIds ?? [] }),
   ]);
 }
 

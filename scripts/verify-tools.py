@@ -244,7 +244,10 @@ class Checker:
         before = self.measure(elem).get("volume", 0)
         self.do("onshape_wrap", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                        "source": [source[0]], "destination": [dest[0]],
-                                       "op": "REMOVE", "thickness": 2, "name": "emboss"})
+                                       "op": "REMOVE", "thickness": 2, "name": "emboss",
+                                       # without a merge scope a REMOVE wrap has no target body and
+                                       # regenerates OK while cutting nothing
+                                       "scope": True})
         after = self.measure(elem).get("volume", 0)
         self.record("onshape_wrap", abs(after - before) > 1, f"vol {round(before)} -> {round(after)}")
 
@@ -263,7 +266,11 @@ class Checker:
         self.do("onshape_add_spec_feature", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "feature_type": "rib", "name": "rib",
             "values": {"profiles": {"query": 'query = qCreatedBy(id + "' + line["result"]["featureId"] + '", EntityType.EDGE);'},
-                       "parts": [bodies[0]["id"]], "thickness": 10, "oppositeDirection": True}})
+                       "parts": [bodies[0]["id"]], "thickness": 10, "oppositeDirection": True,
+                       # PARALLEL_TO_SKETCH_PLANE (the default) turns a line lying in the sketch plane
+                       # into a zero-width sliver: the feature regenerates OK and adds nothing
+                       "ribExtrusionDirection": "NORMAL_TO_SKETCH_PLANE",
+                       "extendProfilesUpToPart": True}})
         after = self.measure(elem).get("volume", 0)
         self.record("rib", abs(after - before) > 1, f"vol {round(before)} -> {round(after)}")
 

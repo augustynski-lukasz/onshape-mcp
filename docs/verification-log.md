@@ -113,3 +113,22 @@ is an empty query list, and `asVersion` is not part of the spec.
 Measured: 40 × 30 × 10 plate, the four edges of one side face (two horizontal as U, two vertical as V)
 → one sheet body of **400 mm²**. Profiles that do not cross regenerate in ERROR, which is the failure
 mode to expect next time.
+
+## Static analysis while the features bucket was blocked (2026-12-13)
+
+With `features` answering 429 (`retry-after` ~79 000 s) but `featurespecs`, `bodydetails` and
+`massproperties` still serving, the two remaining silent no-ops were diagnosed from the spec dump
+instead of by trial:
+
+**`rib`** — the check sent `thickness: 10` and `oppositeDirection`, but left
+`ribExtrusionDirection` at its default `PARALLEL_TO_SKETCH_PLANE`. A line lying in the sketch plane
+extruded parallel to that plane has zero width: the feature regenerates OK and adds nothing. The check
+now sends `NORMAL_TO_SKETCH_PLANE` (plus `extendProfilesUpToPart`), which is the direction the UI
+picks for a fin on a wall.
+
+**`wrap`** — `defaultScope` was hardcoded `false` and `booleanScope` was never sent, so a REMOVE wrap
+had **no target body**: accepted, nothing cut. The builder now sends `defaultScope: true` by default,
+accepts `scope`/`boolean_scope`, and always writes `booleanScope` (the spec's nineteenth parameter).
+
+Both are the "legal but does nothing" class, not payload errors — which is why the API reported
+success in both cases.

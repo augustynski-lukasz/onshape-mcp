@@ -392,6 +392,8 @@ export const featureTools: ToolDef[] = [
       flip_alignment: z.boolean().optional().describe("Flip the wrap alignment."),
       trim: z.boolean().optional().describe("Trim the wrapped result to the destination."),
       opposite_direction: z.boolean().optional().describe("Wrap to the opposite side."),
+      scope: z.boolean().optional().describe("Merge the result with the bodies it touches (default true). Without scope an ADD/REMOVE wrap has no target and silently does nothing."),
+      boolean_scope: z.array(z.string()).optional().describe("Body ids the boolean should act on, instead of merging with all."),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>
@@ -406,6 +408,8 @@ export const featureTools: ToolDef[] = [
           flipAlignment: args.flip_alignment,
           trim: args.trim,
           oppositeDirection: args.opposite_direction,
+          defaultScope: args.scope,
+          booleanScopeIds: args.boolean_scope,
         }),
       ),
   },

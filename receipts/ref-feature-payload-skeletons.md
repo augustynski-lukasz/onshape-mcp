@@ -31,6 +31,39 @@ That call works on public documents even with a free account, and it is the only
 array item internals. Four of the five features were verified to exist and produce geometry in their
 own documents; none of them is verified yet through this server.
 
+## A feature validates its ENTIRE parameter list
+
+`"Parameter <id> in feature … does not match its feature spec"` almost never means "a value is wrong".
+It means the parameter list is incomplete or an array item has the wrong parameters. Measured on
+`fill` and `boundarySurface`, both of which had never produced geometry:
+
+- **Fill** needs all eleven parameters, in order: `preselectedEntities`, `surfaceOperationType`,
+  `edges`, `addGuides`, `guideEntities`, `constraintMode`, `sampleSize`, `showIsocurves`,
+  `curveCount`, `defaultSurfaceScope`, `booleanSurfaceScope`. `sampleSize`/`curveCount` are
+  **integers**.
+- **A fill item has three parameters**: `continuity`, `adjacentFaces`, `entities`.
+- **A boundary-surface profile item has five**: `uProfileEntities`, `uCondition`, `uMagnitude`,
+  `uReference`, `uDirection` — the last one is invisible in a working document that stores the item
+  with four.
+- **Condition defaults differ from the obvious guess**: boundary surface wants `BSurfEndDerivativeType:
+  DEFAULT`, not `NONE`; item query lists carry `"filter": null`; a reference query is an **empty
+  list**, not one query with no ids.
+
+Read `specs/<feature>.md` (or the `featurespecs` dump directly — it carries the item specs under the
+array parameter's `parameters`) before writing a payload by hand, and compare against one working
+document.
+
+## Silent no-ops: values that are legal but do nothing
+
+An accepted feature that changes no measurement is the other failure mode. Measured causes:
+
+| Feature | Cause | Fix |
+| --- | --- | --- |
+| `wrap` | `defaultScope: false` — an ADD/REMOVE wrap has no target body | send `defaultScope: true` or `booleanScope` with body ids |
+| `rib` | `ribExtrusionDirection: PARALLEL_TO_SKETCH_PLANE` (the default) on a line lying in the sketch plane — the rib gets zero width | `NORMAL_TO_SKETCH_PLANE` |
+| `draft` | `oppositeDirection` is not a parameter of `draft`; the flag is `pullDirection` | send `pullDirection` |
+| `fill`, `wrap`, `boundarySurface` | the result is a **sheet body**, invisible to `bodydetails` and `massproperties` | count `qBodyType(qCreatedBy(fid, BODY), BodyType.SHEET)` and `evArea` |
+
 ## Common shape
 
 Every query in these features is `BTMParameterQueryList` → `BTMIndividualQuery` over
