@@ -50,6 +50,16 @@ normally during both.
 After the reset: `200`, remaining 100; after 12 reads, 88; ~60 writes in one build script raised no
 429.
 
+**Which bucket actually runs out (2026-12-13, later the same day).** `GET …/features` → `429`,
+remaining 0, `retry-after: 76374`; `…/featurespecs` → 200 with **80** left (its own small bucket);
+`…/bodydetails` → 200 with 420; `…/massproperties` → 200 with 3000; `GET /documents` → 200 with 1000.
+So a blocked `features` does **not** block measurement, topology, specs or document listing.
+
+**Every write costs two calls in that bucket.** `addPartStudioFeature` re-reads the whole feature list
+after the POST to read `featureStatus` (`validateFeature` → `getFeatures`), so one tool call with
+validation enabled is a POST plus a GET on the same endpoint family. Pass `validate: false` for batch
+builds and verify with `bodydetails`/`massproperties` instead — those sit in different buckets.
+
 **Same hour, five endpoints (2026-12-13).** `GET /features` → `429`, remaining 0,
 `retry-after: 992` (~16 min); `…/bodydetails` → `200`, remaining **473 of 500**;
 `…/massproperties` → `200`, remaining **3000**; `…/shadedviews` → `200`, remaining **500**;
