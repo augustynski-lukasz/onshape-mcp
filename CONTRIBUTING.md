@@ -2,6 +2,12 @@
 
 Thanks for taking a look. Issues and pull requests are both welcome.
 
+## Language
+
+Everything in this repository is written in **English**: code and identifiers, comments, commit
+messages, documentation, and the `receipts/` and `specs/` files. Reviews will ask for a translation
+rather than merge another language, so the history stays searchable for everyone using the server.
+
 ## Getting set up
 
 ```bash
