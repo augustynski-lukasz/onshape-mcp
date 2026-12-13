@@ -62,9 +62,17 @@ class Mcp:
         ws = doc.get("defaultWorkspace", {}).get("id") or doc.get("workspaceId")
         print(f"document: {did} / workspace {ws}")
         print(f"url: https://cad.onshape.com/documents/{did}/w/{ws}")
-        ps = self.ok("onshape_create_part_studio", {"doc": did, "ws": ws, "name": studio})
-        elem = ps["response"]["id"] if "response" in ps else ps.get("id")
-        print(f"part studio: {elem}")
+        elems = self.ok("onshape_get_elements", {"doc": did, "ws": ws})
+        listed = elems["result"] if isinstance(elems, dict) and "result" in elems else elems
+        existing = [e for e in listed if e.get("element_type") == "Part Studio"]
+        if existing:
+            # every new document already carries a Part Studio; a second one just splits the model
+            elem = existing[0]["id"]
+            print(f"part studio: {elem} ({existing[0].get('name')}, default)")
+        else:
+            ps = self.ok("onshape_create_part_studio", {"doc": did, "ws": ws, "name": studio})
+            elem = ps["response"]["id"] if "response" in ps else ps.get("id")
+            print(f"part studio: {elem}")
         return did, ws, elem
 
     def close(self) -> None:

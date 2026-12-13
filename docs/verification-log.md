@@ -66,3 +66,20 @@ of the `BTFeatureDefinitionCall-1406` envelope, and the API rejected it with
 "Could not resolve type id 'BTMFeature-134' as a subtype of … BTFeatureDefinitionCall" while the tool
 returned `ok: true` and no `featureId`. Rebuilt on `featureCall`; a 60 × 40 sketch region at 2 mm now
 measures **4 800 mm³**, exactly 60 × 40 × 2.
+
+## Tool-by-tool tests — revolve and chamfer (2026-12-13)
+
+`onshape_revolve`: PASS. Rectangle x 10..30, y 0..40 with a construction line on x = 0, revolved 360°
+→ one body, **100 531 mm³** against π(30² − 10²)·40, bbox 60 × 60 × 40.
+
+`onshape_chamfer`: PASS. 40 mm cube, one vertical edge at 5 × 45° → 64 000 → **63 500 mm³**, exactly
+5²/2 × 40. Two things it taught:
+
+- the selection argument is `edges`, not `edge_ids` (the call answered "No selection: pass edges,
+  query, feature, all, or circular");
+- a 1 % tolerance printed PASS on a run where the chamfer never ran, because 64 000 vs 63 500 is
+  inside 1 %. The criterion is now an exact volume plus a feature id.
+
+`bodydetails` does return the twelve edges under `edges[].geometry.startPoint/endPoint`, so an edge
+can be picked by geometry without FeatureScript; the attempt to filter edges with `evEdgeCurve`
+through `eval_featurescript` failed on the function signature and was dropped.
