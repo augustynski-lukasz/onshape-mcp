@@ -463,6 +463,7 @@ export const featureTools: ToolDef[] = [
             ids: z.array(z.string().min(1)).min(1),
             condition: z.enum(["default", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"]).optional(),
             magnitude: z.number().optional(),
+            reference: z.array(z.string()).optional().describe("Face ids the tangency or curvature condition matches (match_tangent, match_curvature)."),
           }),
         )
         .min(1)
@@ -473,6 +474,7 @@ export const featureTools: ToolDef[] = [
             ids: z.array(z.string().min(1)).min(1),
             condition: z.enum(["default", "normal_to_profile", "tangent_to_profile", "match_tangent", "match_curvature"]).optional(),
             magnitude: z.number().optional(),
+            reference: z.array(z.string()).optional().describe("Face ids the tangency or curvature condition matches (match_tangent, match_curvature)."),
           }),
         )
         .min(1)
@@ -484,14 +486,16 @@ export const featureTools: ToolDef[] = [
       addPartStudioFeature(ctx, args, () =>
         buildBoundarySurface({
           name: args.name ?? "Boundary surface",
-          uProfiles: args.u_profiles.map((p: { ids: string[]; condition?: string; magnitude?: number }) => ({
+          uProfiles: args.u_profiles.map((p: { ids: string[]; condition?: string; magnitude?: number; reference?: string[] }) => ({
             ids: p.ids,
             condition: p.condition ? (p.condition.toUpperCase() as "NONE" | "NORMAL_TO_PROFILE" | "TANGENT_TO_PROFILE" | "MATCH_TANGENT" | "MATCH_CURVATURE") : undefined,
+            referenceIds: p.reference,
             magnitude: p.magnitude,
           })),
-          vProfiles: args.v_profiles.map((p: { ids: string[]; condition?: string; magnitude?: number }) => ({
+          vProfiles: args.v_profiles.map((p: { ids: string[]; condition?: string; magnitude?: number; reference?: string[] }) => ({
             ids: p.ids,
             condition: p.condition ? (p.condition.toUpperCase() as "NONE" | "NORMAL_TO_PROFILE" | "TANGENT_TO_PROFILE" | "MATCH_TANGENT" | "MATCH_CURVATURE") : undefined,
+            referenceIds: p.reference,
             magnitude: p.magnitude,
           })),
           operationType: args.op ? (args.op.toUpperCase() as "NEW" | "ADD") : undefined,

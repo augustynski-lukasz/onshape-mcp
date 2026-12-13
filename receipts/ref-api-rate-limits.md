@@ -71,3 +71,25 @@ one call per write instead of two, and the option to check a batch manually at t
 `…/massproperties` → `200`, remaining **3000**; `…/shadedviews` → `200`, remaining **500**;
 `GET /documents/<did>` → `200`, remaining **3000**. Only the features bucket was blocked — which is
 why a verification pass that avoids `get_features` keeps running while the UI-facing calls fail.
+
+## 402 "API limit exceeded" is not a 429
+
+Measured 2026-12-13 after a day of per-tool tests:
+
+```
+GET /api/v6/documents                     -> 402
+GET /api/v6/documents/d/<did>/workspaces  -> 402
+GET /api/v6/partstudios/.../massproperties -> 402
+GET /api/v6/partstudios/.../featurespecs   -> 402
+GET /api/v6/users/sessioninfo             -> 200
+```
+
+Every data endpoint answers `402 {"message": "API limit exceeded"}` with no `retry-after`, no
+`x-rate-limit-remaining` and no document list, while `sessioninfo` still works — this is the account's
+**API allowance**, not a per-endpoint window. A 429 is a bucket that refills in minutes or hours; a 402
+means the plan's calls are spent and nothing but the session endpoint answers until it renews.
+
+Practical consequence: the per-tool test scripts each cost 8–15 calls (document, sketch, feature,
+topology read, evaluation), so a full pass over twenty tools can consume a noticeable share of a free
+plan's annual allowance. Budget the passes, reuse one document per tool instead of rebuilding it, and
+prefer `bodydetails`/`sketch on the patch` over FeatureScript evaluation.

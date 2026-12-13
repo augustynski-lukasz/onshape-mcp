@@ -61,11 +61,16 @@ class Mcp:
             "name": name, "public": True, "folder": TESTS_FOLDER, "description": description,
         })
         did = doc.get("id") or doc.get("documentId")
-        ws = doc.get("defaultWorkspace", {}).get("id") or doc.get("workspaceId")
+        ws = (doc.get("defaultWorkspace") or {}).get("id") or doc.get("workspaceId")
+        if not did:
+            raise RuntimeError(f"create_document returned no id: {str(doc)[:300]}")
         print(f"document: {did} / workspace {ws}")
         print(f"url: https://cad.onshape.com/documents/{did}/w/{ws}")
         elems = self.ok("onshape_get_elements", {"doc": did, "ws": ws})
         listed = elems["result"] if isinstance(elems, dict) and "result" in elems else elems
+        if isinstance(listed, dict):
+            listed = listed.get("result") or listed.get("items") or []
+        listed = [e for e in listed if isinstance(e, dict)]
         existing = [e for e in listed if e.get("element_type") == "Part Studio"]
         if existing:
             # every new document already carries a Part Studio; a second one just splits the model

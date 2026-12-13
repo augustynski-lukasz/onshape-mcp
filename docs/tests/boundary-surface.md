@@ -68,6 +68,13 @@ document (`41f594a8…`). What failed was the **instrument**: enumerating sheet 
 `bodydetails` only reports solids (the plate still shows 10 faces, the bridge still 4 × 6-face bodies).
 So "no surface appeared" was a false negative; the tool builds these patches.
 
+## Pending: sphere with a square hole
+
+`scripts/test-boundary-sphere.py` builds a Ø60 sphere (half-disc revolved about its diameter), cuts a
+20 × 20 square tunnel through it, patches one opening with `match_curvature` against the spherical face
+and finally sketches on the patch. It is written and ready; the run is blocked because the account's API
+allowance is exhausted (`402 API limit exceeded` on every data endpoint, `sessioninfo` still 200).
+
 ## The instrument that works: sketch on the patch
 
 `onshape_sketch_circle` with `plane_feature` set to the **boundary surface feature id** creates a sketch
