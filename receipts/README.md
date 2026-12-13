@@ -26,6 +26,16 @@ links to it.
 Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `requires:` and
 `depends_on:` in its header. A `depends_on` entry is a hard prerequisite, not a suggestion.
 
+## Tool receipts
+
+`tools/<tool>.md` — one file per tool, `layer: tool`. Where `specs/` lists every parameter a feature
+accepts, a tool receipt answers the three questions a model actually asks: **when do I reach for this**,
+**what does it not do**, and **what number proves it worked**. Use cases are part of the file on
+purpose: a tool without a "where this belongs in a real part" line gets misapplied.
+
+The tool layer never repeats a parameter table — it links `specs/<tool>.md` and spends its lines on
+the few parameters that change the outcome, the analytic check, and the silent failures.
+
 ## Layered index
 
 Regenerate this index whenever a receipt is added — the tables below are built from each file's
@@ -73,6 +83,14 @@ Regenerate this index whenever a receipt is added — the tables below are built
 | `app-ribbed-bracket.md` | generic | Ribbed bracket — with a working fallback for `rib` |
 | `app-threaded-shaft.md` | generic | Turned shaft with a real thread |
 | `proc-spring-from-helix.md` | generic | Build a spring from the native helix |
+
+**Tools**
+
+| File | Verified | Holds |
+| --- | --- | --- |
+| [`tools/chamfer.md`](tools/chamfer.md) | yes | chamfer — bevel an edge |
+| [`tools/draft.md`](tools/draft.md) | yes | draft — taper faces away from a neutral plane |
+| [`tools/thicken.md`](tools/thicken.md) | yes | thicken — turn a sketch region into a wall of a given thickness |
 
 ## Rules for a receipt
 
