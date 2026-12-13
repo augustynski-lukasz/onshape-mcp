@@ -88,8 +88,14 @@ Regenerate this index whenever a receipt is added — the tables below are built
 
 | File | Verified | Holds |
 | --- | --- | --- |
+| [`tools/boundary-surface.md`](tools/boundary-surface.md) | partly | boundary surface — fit one surface to a four-sided boundary |
 | [`tools/chamfer.md`](tools/chamfer.md) | yes | chamfer — bevel an edge |
 | [`tools/draft.md`](tools/draft.md) | yes | draft — taper faces away from a neutral plane |
+| [`tools/extrude.md`](tools/extrude.md) | yes | extrude — push a sketch region into a solid |
+| [`tools/fill.md`](tools/fill.md) | yes | fill — close an opening with a surface patch |
+| [`tools/fillet.md`](tools/fillet.md) | yes | fillet — round an edge or a corner |
+| [`tools/revolve.md`](tools/revolve.md) | yes | revolve — spin a profile around an axis |
+| [`tools/shell.md`](tools/shell.md) | yes | shell — hollow a body, optionally leaving a face open |
 | [`tools/thicken.md`](tools/thicken.md) | yes | thicken — turn a sketch region into a wall of a given thickness |
 
 ## Rules for a receipt
