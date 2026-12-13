@@ -60,6 +60,20 @@ The bridge test therefore needs the rails to be **body edges**: two thin vertica
 x = 0 and x = 40 give the two vertical edges, the plates give the horizontal ones, and the patch
 spanning them is geometry the model did not have.
 
+## Result of the tab bridge — negative
+
+Built in `22dd55ed437a23b7061e789a` (plates at z = 0..5 and 40..45, tabs at x = −1..0 and 40..41):
+
+```
+lower JHV, upper JLR, rails JOZ / JRp
+boundary surface: created, creationApplied true
+new sheet areas: []          (expected one 1 400 mm²)
+```
+
+The four edges are a closed loop of body edges, the feature is accepted, and **no surface appears**.
+So the tool is proven for a patch inside one body's opening (the 400 mm² case) and **not** for a patch
+spanning several bodies — the tab bridge is a documented limitation rather than a pending pass.
+
 ## Limitation of this test (found in review)
 
 The patch is **coincident with an existing side face** — the four boundaries are the edges of a face the

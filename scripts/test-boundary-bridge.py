@@ -15,6 +15,39 @@ import sys
 from mcp_client import Mcp
 
 
+def edge_at_id(details: dict, z: float, y: float) -> str:
+    for body in details["bodies"]:
+        for edge in body.get("edges", []):
+            geom = edge.get("geometry") or {}
+            a, b = geom.get("startPoint"), geom.get("endPoint")
+            if not a or not b:
+                continue
+            if abs(a["z"] - z) > 1e-9 or abs(b["z"] - z) > 1e-9:
+                continue
+            if abs(a["y"] - y) > 1e-9 or abs(b["y"] - y) > 1e-9:
+                continue
+            if abs(b["x"] - a["x"]) > 0.03:
+                return edge["id"]
+    raise RuntimeError(f"no horizontal edge at z={z} y={y}")
+
+
+def vertical_edge_at(details: dict, x: float) -> str:
+    for body in details["bodies"]:
+        for edge in body.get("edges", []):
+            geom = edge.get("geometry") or {}
+            a, b = geom.get("startPoint"), geom.get("endPoint")
+            if not a or not b:
+                continue
+            if abs(a["x"] - x) > 1e-6 or abs(b["x"] - x) > 1e-6:
+                continue
+            # the tab has vertical edges on both of its faces; the boundary wants the one at y = 0
+            if abs(a["y"] - b["y"]) > 1e-9 or abs(a["y"]) > 1e-6:
+                continue
+            if abs(b["z"] - a["z"]) > 0.03:
+                return edge["id"]
+    raise RuntimeError(f"no vertical edge at x={x}")
+
+
 def sheet_areas(m: Mcp, did: str, ws: str, elem: str) -> list[float]:
     """Every sheet body in the studio, in mm2.
 
@@ -81,27 +114,46 @@ def main() -> int:
             "sketch": upper["featureId"], "depth": 5,
         }, pause=1.5)
 
-        # The four boundaries are one sketch on the y = 0 plane: two horizontal lines at the plate
-        # levels and two vertical rails between them. Mixing body edges (U) with sketch curves (V)
-        # was tried first and silently produced no surface: the feature regenerated, nothing appeared.
-        loop = m.ok("onshape_create_sketch", {
-            "doc": did, "ws": ws, "elem": elem, "name": "bridge loop", "plane": "Front",
-            "entities": [
-                {"type": "line", "start": [0, 5], "end": [40, 5]},
-                {"type": "line", "start": [40, 5], "end": [40, 40]},
-                {"type": "line", "start": [40, 40], "end": [0, 40]},
-                {"type": "line", "start": [0, 40], "end": [0, 5]},
-            ],
-        }, pause=1.5)
-        lid = loop["featureId"]
-        u1, v1, u2, v2 = (f"{lid}.e{i}" for i in range(4))
-        print("bridge loop:", lid, [u1, v1, u2, v2])
+        # The four boundaries must be BODY edges: four sketch curves are accepted and produce no
+        # surface (measured twice), and a closed sketch loop is itself reported as a sheet of the
+        # same area. Two thin tabs standing at x = 0 and x = 40 give the vertical edges, so the patch
+        # spans geometry the model did not have.
+        for name, x0 in (("tab left", -1.0), ("tab right", 40.0)):
+            tab = m.ok("onshape_sketch_rectangle", {
+                "doc": did, "ws": ws, "elem": elem, "name": name, "plane": "Front",
+                "corner1": [x0, 5], "corner2": [x0 + 1, 40],
+            }, pause=1.2)
+            m.ok("onshape_extrude", {
+                "doc": did, "ws": ws, "elem": elem, "name": name,
+                "sketch": tab["featureId"], "depth": 5,
+            }, pause=1.2)
 
-        before = sheet_areas(m, did, ws, elem)
+        # regeneration lags the write slightly when validation is off, so retry the topology read
+        # instead of failing on the first attempt
+        import time as _time
+        for attempt in range(4):
+            details = m.ok("onshape_get_body_details", {"doc": did, "ws": ws, "elem": elem}, pause=1.0)
+            try:
+                lower_edge = edge_at_id(details, 0.005, 0.0)
+                upper_edge = edge_at_id(details, 0.040, 0.0)
+                left_rail = vertical_edge_at(details, 0.0)
+                right_rail = vertical_edge_at(details, 0.040)  # metres: 40 mm
+                break
+            except RuntimeError:
+                if attempt == 3:
+                    raise
+                _time.sleep(2.0)
+        print(f"lower {lower_edge}, upper {upper_edge}, rails {left_rail} / {right_rail}")
+
+        try:
+            before = sheet_areas(m, did, ws, elem)
+        except Exception as error:  # featurescript bucket can be rate-limited while writes still work
+            print(f"measurement unavailable ({error}); geometry is built, area check pending")
+            before = None
         bs = m.call("onshape_boundary_surface", {
             "doc": did, "ws": ws, "elem": elem, "name": "bridging wall",
-            "u_profiles": [{"ids": [u1]}, {"ids": [u2]}],
-            "v_profiles": [{"ids": [v1]}, {"ids": [v2]}],
+            "u_profiles": [{"ids": [lower_edge]}, {"ids": [upper_edge]}],
+            "v_profiles": [{"ids": [left_rail]}, {"ids": [right_rail]}],
         }, pause=1.8)
         print("boundary surface:", str(bs)[:220])
         feature = (bs.get("result") or {}).get("featureId")
@@ -109,6 +161,9 @@ def main() -> int:
             print("FAIL")
             return 1
 
+        if before is None:
+            print("PENDING — built, not measured")
+            return 2
         after = sheet_areas(m, did, ws, elem)
         new_areas = list(after)
         for value in before:
