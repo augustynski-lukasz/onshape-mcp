@@ -69,9 +69,15 @@ export const documentTools: ToolDef[] = [
       name: z.string().min(1).describe("Document name."),
       public: z.boolean().optional().describe("Make the document public (required on free accounts)."),
       description: z.string().optional().describe("Document description."),
+      folder: z
+        .string()
+        .optional()
+        .describe("Folder id to create the document in (the Tests folder on this account is 22d43a893b69da87fba47a3a)."),
     },
     handler: (args, ctx) =>
-      run(ctx, () => ctx.api().documents.createDocument(args.name, Boolean(args.public), args.description)),
+      run(ctx, () =>
+        ctx.api().documents.createDocument(args.name, Boolean(args.public), args.description, args.folder),
+      ),
   },
   {
     name: "onshape_update_document",

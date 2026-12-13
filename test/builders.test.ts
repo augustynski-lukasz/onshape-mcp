@@ -3,7 +3,7 @@ import "./support/inch-mode.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap, buildFill, buildBoundarySurface, buildConstructionPlane, buildDeleteBodies, buildIntersectionCurve } from "../src/builders/features.js";
+import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap, buildFill, buildBoundarySurface, buildConstructionPlane, buildDeleteBodies, buildIntersectionCurve, buildDraft } from "../src/builders/features.js";
 import {
   buildCircleSketch,
   buildRectangleSketch,
@@ -866,4 +866,13 @@ test("a curve-point plane supplies the curve and one of its vertices", () => {
   const query = entities.queries[0].queryString;
   assert.match(query, /EntityType\.EDGE/);
   assert.match(query, /qNthElement\(qCreatedBy\(id \+ "Fcurve_1", EntityType\.VERTEX\), 0\)/);
+});
+
+test("draft uses the parameter id the feature spec declares", () => {
+  const f = buildDraft({ faceIds: ["JHA", "JHB"], neutralIds: ["JHC"], angle: 3 });
+  const params = parametersOf(f as any);
+  const pull = params.find((p) => p.parameterId === "pullDirection");
+  assert.ok(pull, "pullDirection must be present — the spec's id, not oppositeDirection");
+  assert.equal(pull.value, false);
+  assert.equal(params.find((p) => p.parameterId === "draftFaces")?.queries?.[0]?.deterministicIds?.[0], "JHA");
 });

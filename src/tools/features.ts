@@ -578,9 +578,12 @@ export const featureTools: ToolDef[] = [
     inputSchema: {
       ...base,
       name: nameShape("Draft"),
-      neutral: z.string().min(1).describe("FeatureScript query selecting the neutral plane or face."),
-      faces: z.string().min(1).describe("FeatureScript query selecting the faces to draft."),
+      neutral: z.string().optional().describe("FeatureScript query selecting the neutral plane or face."),
+      faces: z.string().optional().describe("FeatureScript query selecting the faces to draft."),
+      neutral_face_id: z.string().optional().describe("Deterministic id of the neutral face (alternative to `neutral`)."),
+      face_ids: z.array(z.string()).optional().describe("Deterministic ids of the faces to draft (alternative to `faces`)."),
       angle: z.number().optional().describe("Draft angle in degrees (default 3)."),
+      opposite_direction: z.boolean().optional().describe("Draft the other way (inward on a normal prism)."),
     },
     handler: (args, ctx) =>
       addPartStudioFeature(ctx, args, () =>
@@ -589,6 +592,9 @@ export const featureTools: ToolDef[] = [
           angle: args.angle,
           neutralPlaneQuery: args.neutral,
           faceQuery: args.faces,
+          neutralIds: args.neutral_face_id ? [args.neutral_face_id] : undefined,
+          faceIds: args.face_ids,
+          oppositeDirection: args.opposite_direction,
         }),
       ),
   },

@@ -47,3 +47,14 @@ route is closed.
 
 The check itself gained the coordinate projection, so the harness verifies the working method rather
 than a lucky placement.
+
+## Tool-by-tool tests — draft (2026-12-13)
+
+The verification pass above runs several tools in one studio. New tools are now checked **one per
+document**, each document created inside the Onshape **Tests** folder, with a report in
+`docs/tests/<tool>.md`.
+
+`onshape_draft`: PASS. 40³ box, four side faces drafted 3° against the bottom cap, volume
+64 000 → **70 943 mm³** against a predicted 70 943 outward. Two fixes came out of it: the builder sent
+`oppositeDirection` while the spec declares `pullDirection` (unknown ids are dropped silently), and
+`onshape_create_document` sent `folderId` where the REST body wants `parentId`.

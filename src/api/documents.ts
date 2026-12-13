@@ -37,11 +37,17 @@ export class DocumentManager {
     return normalizeDocument(await this.client.get(`/api/v6/documents/${documentId}`));
   }
 
-  async createDocument(name: string, isPublic = false, description?: string): Promise<unknown> {
+  async createDocument(
+    name: string,
+    isPublic = false,
+    description?: string,
+    folderId?: string,
+  ): Promise<unknown> {
     return this.client.post("/api/v6/documents", {
       name,
       isPublic,
       ...(description ? { description } : {}),
+      ...(folderId ? { parentId: folderId } : {}),
     });
   }
 

@@ -647,14 +647,25 @@ export function buildShell(opts: {
 export function buildDraft(opts: {
   name?: string;
   angle?: number;
-  neutralPlaneQuery: string;
-  faceQuery: string;
+  neutralPlaneQuery?: string;
+  faceQuery?: string;
+  neutralIds?: string[];
+  faceIds?: string[];
+  oppositeDirection?: boolean;
 }): Feature {
   return featureCall("draft", opts.name ?? "Draft", [
-    pQuery("neutralPlane", { queryString: opts.neutralPlaneQuery }),
-    pQuery("draftFaces", { queryString: opts.faceQuery }),
+    pQuery("neutralPlane", {
+      ...(opts.neutralPlaneQuery ? { queryString: opts.neutralPlaneQuery } : {}),
+      ...(opts.neutralIds?.length ? { deterministicIds: opts.neutralIds } : {}),
+    }),
+    pQuery("draftFaces", {
+      ...(opts.faceQuery ? { queryString: opts.faceQuery } : {}),
+      ...(opts.faceIds?.length ? { deterministicIds: opts.faceIds } : {}),
+    }),
     pQuantity("angle", opts.angle ?? 3, "deg"),
-    pBool("oppositeDirection", false),
+    // the spec names this `pullDirection` ("opposite direction"), not `oppositeDirection`, and an
+    // unknown parameter id is dropped without an error — which is why the draft always went outward
+    pBool("pullDirection", opts.oppositeDirection ?? false),
   ]);
 }
 
