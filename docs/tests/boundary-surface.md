@@ -68,8 +68,20 @@ document (`41f594a8…`). What failed was the **instrument**: enumerating sheet 
 `bodydetails` only reports solids (the plate still shows 10 faces, the bridge still 4 × 6-face bodies).
 So "no surface appeared" was a false negative; the tool builds these patches.
 
-What remains open is a **measurement** method for a boundary-surface patch — the area check has to be
-found, not assumed. Until then these two runs are confirmed visually, not numerically.
+## The instrument that works: sketch on the patch
+
+`onshape_sketch_circle` with `plane_feature` set to the **boundary surface feature id** creates a sketch
+on the patch. On the window document:
+
+```
+sketch on patch: featureId FHnc58Pk9sTSgkC_2
+sketchSolveStatus: UNDERDEFINED
+sketchMatrix: [1,0,0,0, 0,-1,0,0, 0,0,-1,0.01, 0,0,0,1]     (z = 10 mm, the window face)
+```
+
+A sketch that solves on the patch proves the surface is real, sits where expected and can carry further
+geometry — a stronger check than counting bodies, and it costs one write plus one read on endpoints that
+are not the `features` bucket.
 
 ## Earlier reading of the same run (superseded)
 

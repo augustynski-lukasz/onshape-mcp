@@ -42,14 +42,19 @@ requires: two U curves and two V curves that intersect at their ends, all belong
 
 ## Verify
 
-The patch is a **sheet** body: count it with FeatureScript, not with `measure`:
+Two instruments, in order of reliability:
 
-```
-qBodyType(qCreatedBy(makeId("<fid>"), EntityType.BODY), BodyType.SHEET) + evArea
-```
+1. **Sketch on the patch.** `onshape_sketch_circle` with `plane_feature: "<boundaryFeatureId>"`, then
+   read `sketchSolveStatus` from `onshape_get_sketch_info`. A solved sketch (with a `sketchMatrix` at the
+   expected height) proves the surface exists and is usable. Measured on a 20 × 20 window lid: sketch
+   solved `UNDEFINED`, matrix `z = 10 mm`.
+2. **Area**, when the surface is a separate sheet body: `evArea` over
+   `qBodyType(qCreatedBy(makeId(fid), BodyType.BODY), BodyType.SHEET)` — 400 mm² for the four edges of a
+   40 × 10 face. Footnote: this enumeration missed the bridge and window patches, so a zero result here
+   is **not** proof that the patch is missing.
 
-Measured: **1 sheet, 400 mm²** for the four edges of a 40 × 10 face. A planar boundary must give the
-area of that face; a non-planar one needs an analytic expectation (a cylindrical band is `R · θ · h`).
+A planar boundary must give the area of that face; a non-planar one needs an analytic expectation (a
+cylindrical band is `R · θ · h`).
 
 ## Failure modes
 
