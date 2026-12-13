@@ -23,7 +23,7 @@ where noted.
 | `bezier` | `points` = 4 control points | `BTCurveGeometryControlPointSpline-2197`, `isBezier: true` | peak = **3/4** of the control-point offset; control points sit at `4/3 × wanted thickness` |
 | `bspline` | `points`, optional `degree`, `knots` | `BTCurveGeometrySpline-118` | knots generated when omitted |
 | `point` | `center` | `BTMSketchPoint-158` | contributes no region |
-| `spline` | `points`, optional `closed` | `BTCurveGeometryInterpolatedSpline-116` | **does not form a region** — see Failure modes |
+| `spline` | `points`, optional `closed` | `BTCurveGeometryInterpolatedSpline-116` plus `splinePointCount`, `splinePointParamCount`, `hasHandlesInSketch`, `geometryIsPeriodic` and one `hasInternalHandle` per point | the payload is accepted and stored, but a **closed region has never been confirmed**; use `conic`, `bezier`, `bspline` or `arc` when a region is needed |
 
 Dimensions: a circle takes `DIAMETER` (a `RADIUS` constraint comes back OVERDEFINED); an ellipse
 takes `MAJOR_DIAMETER`/`MINOR_DIAMETER`.
@@ -75,7 +75,7 @@ everywhere.
 | --- | --- | --- |
 | `bodies: 0` after extrude | loop not closed | add `coincident` between consecutive endpoints |
 | `sketchSolveStatus: OVERDEFINED` | relations conflict with fixed geometry | drop redundant relations |
-| `type: "spline"` accepted, no region | interpolated splines need UI-computed handle/derivative values, which no public payload exposes | use `conic`, `bezier`, `bspline` or `arc` |
+| `type: "spline"` accepted, no region | the entity stores correctly (all handle/periodic fields are written) but its endpoints are separate points; closing them with `COINCIDENT` was never shown to make the solver treat it as one region | use `conic`, `bezier`, `bspline` or `arc` when a region is needed |
 | dimension rejected on a circle | `RADIUS` instead of `DIAMETER` | use `DIAMETER` |
 
 ## Reference run

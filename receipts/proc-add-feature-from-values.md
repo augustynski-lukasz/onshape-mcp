@@ -72,5 +72,5 @@ Cylinder Ø40 × 100 mm (volume 125 664 mm³) with the cap face `JHG`:
 ```
 
 Result: `featureStatus: "OK"`, bbox 40 × **110** × 40 mm, volume **138 230 mm³** (= π·20²·110), one
-body. The same call with a hand-written payload previously failed with
-`The request body does not have a feature attribute`.
+body. A bare parameter list posted without the `BTFeatureDefinitionCall-1406` envelope fails with
+`The request body does not have a feature attribute`; this tool supplies the envelope.

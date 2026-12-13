@@ -4,7 +4,7 @@ layer: proc
 applies_to: generic
 tools: onshape_loft, onshape_offset_plane, onshape_sketch_circle, onshape_get_body_details, onshape_measure, onshape_request
 requires: two or more closed sections, in order; guides already present in the model
-depends_on: ref-native-feature-specs
+depends_on: ref-native-feature-specs, proc-multi-section-loft
 
 ## When to use / not to use
 
@@ -13,6 +13,8 @@ depends_on: ref-native-feature-specs
 - Use when: sections have different vertex counts and the surface arrives twisted.
 - Do not use when: a single profile has to rotate along a path — that is a sweep with twist
   (`proc-sweep-twist-and-helix.md`).
+- The plain chain of sections is `proc-multi-section-loft.md`; this file only adds guides and end
+  conditions on top of it.
 
 ## Procedure — end conditions
 
@@ -90,5 +92,5 @@ depends_on: ref-native-feature-specs
   `guides: ["feature:<fid>"]` the stored query resolves (`deterministicIds: ["JKB"]`,
   `qCreatedBy(…, EntityType.EDGE)`); a guided result still needs a guide that actually crosses both
   sections, which this test geometry did not produce.
-- Before the fix the same guide call returned `HTTP 400 … guidesArray … does not match its feature
-  spec` — the missing field was `guideDerivativeMagnitude`.
+- A guide item missing `guideDerivativeMagnitude` is rejected with
+  `HTTP 400 … guidesArray … does not match its feature spec` — all three parameters are required.

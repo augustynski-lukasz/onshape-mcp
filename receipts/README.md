@@ -28,49 +28,51 @@ Every file declares `layer:`, `applies_to:` (generic / specific), `tools:`, `req
 
 ## Layered index
 
+Regenerate this index whenever a receipt is added — the tables below are built from each file's
+`layer:` header and title, so they cannot drift from the files themselves.
+
 **Layer 1 — reference detail**
 
 | File | Scope | Holds |
 | --- | --- | --- |
-| `ref-shape-encodings.md` | generic | one shape in several encodings: edge count, loft fit, and how well each survives a human edit |
-| `ref-sketch-entity-payloads.md` | generic | every sketch entity type, its fields, its `btType`, and how a loop is closed |
-| `ref-feature-payload-skeletons.md` (tools) | generic | `onshape_split` verified; `onshape_rib`, `onshape_wrap`, `onshape_fill`, `onshape_boundary_surface` built from skeletons, unverified |
-| `ref-3d-curves-and-planes.md` | generic | make a 3D curve, measure it, put a plane on it — sweep along it still open |
-| `app-pipe-along-3d-curve.md` | app | pipe that follows the intersection of two surfaces; the profile must be placed in sketch coordinates |
-| `app-emboss-with-wrap.md` | app | wrap a flat pattern onto a curved face (ADD/REMOVE); tool built, run still a no-op |
-| `app-ribbed-bracket.md` | app | ribbed bracket with a fallback that avoids the broken `rib` feature |
-| `app-threaded-shaft.md` | app | turned shaft with the native `externalThread`, including its standard-branch trap |
-| `app-casting-with-draft.md` | app | draft the walls about a neutral plane, then split for the mould |
-| `app-enclosure-shell-and-fillet.md` | app | hollow box: extrude → shell with an open face → outer fillets, volumes checked against the analytic cavity |
-| `proc-spring-from-helix.md` | app | spring: helix as a feature path, profile plane normal to the tangent, carrier body removed |
-| `proc-split-bodies.md` | generic | split a body along a construction plane; targets by body id, tool by feature id |
-| `proc-add-feature-from-values.md` | generic | add any native feature from plain `{parameterId: value}` using the live spec |
-| `proc-loft-guides-and-conditions.md` | generic | guide curves and tangent/normal end conditions on a loft, with the exact guide-item payload |
-| `proc-sweep-twist-and-helix.md` | generic | rotating a profile along a path, and the native helix as a sweep path |
-| `ref-feature-payload-skeletons.md` | generic | payload skeletons for rib, splitPart, wrap, fill, boundarySurface, thicken read from working public documents |
-| `ref-selection-queries.md` | generic | why a feature reports OK and changes nothing: the three query encodings and how to read the stored query back |
-| `ref-native-feature-specs.md` | generic | read a feature's parameters from the API instead of guessing (`specs/`, `onshape_describe_feature`) |
-| `ref-circle-encoding.md` | generic | how a UI circle is stored (one entity, implicit centre), centre vs three-point input, diameter vs radius |
-| `ref-pin-a-sketch.md` | generic | keep a sketch from moving or mirroring on later edits: origin anchor, or signed distances from the origin |
-| `ref-sketch-fillet-encoding.md` | specific | the stored form of a UI Sketch fillet: visualSharp point, trimmed lines, tangent + radius relations |
-| `ref-loft-section-rules.md` | generic | the measured rules for what a multi-section loft accepts |
-| `ref-hub-clearance.md` | specific | the z-extent formula that keeps a blade inside a hub of given thickness |
-| `ref-api-rate-limits.md` | specific | the three counters, the headers, and the `curl` that reads them |
+| `ref-3d-curves-and-planes.md` | generic | 3D curves, their length, and planes on them |
+| `ref-api-rate-limits.md` | specific | API rate limits: the three counters and the headers that expose them |
+| `ref-circle-encoding.md` | generic | Encode a sketch circle the way the UI does |
+| `ref-feature-payload-skeletons.md` | generic | Payload skeletons for the features with no dedicated tool |
+| `ref-hub-clearance.md` | specific | Blade clearance inside a hub of given thickness |
+| `ref-loft-section-rules.md` | generic | What a multi-section loft accepts (measured rules) |
+| `ref-native-feature-specs.md` | generic | Read a feature's parameters from the API instead of guessing |
+| `ref-pin-a-sketch.md` | generic | Pin a sketch so a solve cannot move or mirror it |
+| `ref-selection-queries.md` | generic | Select entities the way each feature expects (queries) |
+| `ref-shape-encodings.md` | generic | One shape, several encodings — and which one survives a human edit |
+| `ref-sketch-entity-payloads.md` | generic | Sketch entity payloads and how a loop closes |
+| `ref-sketch-fillet-encoding.md` | specific | How a UI sketch fillet is encoded |
 
 **Layer 2 — procedures**
 
-| File | Scope | Depends on |
+| File | Scope | Holds |
 | --- | --- | --- |
-| `proc-closed-profile.md` | generic | `ref-sketch-entity-payloads` |
-| `proc-multi-section-loft.md` | generic | `ref-loft-section-rules`, `proc-closed-profile` |
-| `proc-radial-pattern.md` | generic | — |
-| `proc-discover-entity-encoding.md` | generic | `ref-api-rate-limits` |
+| `proc-add-feature-from-values.md` | generic | Add any native feature by plain parameter values |
+| `proc-closed-profile.md` | generic | Produce a closed profile from curves |
+| `proc-discover-entity-encoding.md` | generic | Derive the payload of an unknown sketch entity |
+| `proc-loft-guides-and-conditions.md` | generic | Give a loft guides and end conditions |
+| `proc-multi-section-loft.md` | generic | Loft a chain of sections into one body |
+| `proc-radial-pattern.md` | generic | Repeat a body by rotation around an axis |
+| `proc-split-bodies.md` | generic | Split bodies with a construction plane |
+| `proc-sweep-twist-and-helix.md` | generic | Give a swept shape its twist, and build a helix path |
 
 **Layer 3 — applications**
 
-| File | Scope | Depends on |
+| File | Scope | Holds |
 | --- | --- | --- |
-| `app-hub-with-curved-blades.md` | specific | `ref-hub-clearance`, `proc-closed-profile`, `proc-multi-section-loft`, `proc-radial-pattern` |
+| `app-casting-with-draft.md` | generic | Casting: draft the walls, then split for the mould |
+| `app-emboss-with-wrap.md` | generic | Emboss or deboss with the native wrap |
+| `app-enclosure-shell-and-fillet.md` | generic | Build an enclosure: shell, fillet, then split for the lid |
+| `app-hub-with-curved-blades.md` | specific | Build a rotating part: flat mounting flange plus curved blades, one solid |
+| `app-pipe-along-3d-curve.md` | generic | Pipe along the 3D curve where two surfaces meet |
+| `app-ribbed-bracket.md` | generic | Ribbed bracket — with a working fallback for `rib` |
+| `app-threaded-shaft.md` | generic | Turned shaft with a real thread |
+| `proc-spring-from-helix.md` | generic | Build a spring from the native helix |
 
 ## Rules for a receipt
 
