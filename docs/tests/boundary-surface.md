@@ -71,8 +71,25 @@ new sheet areas: []          (expected one 1 400 mm²)
 ```
 
 The four edges are a closed loop of body edges, the feature is accepted, and **no surface appears**.
-So the tool is proven for a patch inside one body's opening (the 400 mm² case) and **not** for a patch
-spanning several bodies — the tab bridge is a documented limitation rather than a pending pass.
+
+## What the 400 mm² run actually proves
+
+Not much beyond the payload. There was **no opening** in that model: it was a solid plate and the four
+profiles were the edges of one of its **existing side faces**, so the patch landed exactly on a face
+that was already there. The run proves the feature validates and computes an area — it does **not**
+prove the tool can create geometry the model did not have.
+
+So the honest state is: `boundary_surface` has never produced new geometry in any measured run —
+
+| boundary | new geometry? | result |
+| --- | --- | --- |
+| four edges of one existing face | no (coincident) | 400 mm² patch, measured |
+| four sketch curves | yes | feature created, no surface |
+| four body edges across two bodies | yes | feature created, no surface |
+
+The next honest test would be a **window in one body** (a plate with a rectangular opening cut through
+it): the four rim edges belong to the same body, and a patch across them is new geometry. That is the
+only remaining variant that has not been tried.
 
 ## Limitation of this test (found in review)
 

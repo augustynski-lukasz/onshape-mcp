@@ -3,9 +3,12 @@
 layer: tool
 applies_to: generic
 spec: ../specs/boundarySurface.md
-verified: yes for one body — 400 mm² patch inside a body opening; bridging two separate bodies fails silently (measured, `../../docs/tests/boundary-surface.md`)
+verified: partly — 400 mm² patch, but it was coincident with an existing side face; every attempt at
+  new geometry (sketch curves, edges across two bodies) was accepted and produced no surface
+  (`../../docs/tests/boundary-surface.md`)
 tools: onshape_boundary_surface
-requires: two U curves and two V curves that intersect at their ends, all belonging to **one body**
+requires: two U curves and two V curves that intersect at their ends, all belonging to **one body**;
+  the only measured success landed on a face that already existed
 
 ## When to use / not use
 
