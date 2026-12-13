@@ -60,7 +60,18 @@ The bridge test therefore needs the rails to be **body edges**: two thin vertica
 x = 0 and x = 40 give the two vertical edges, the plates give the horizontal ones, and the patch
 spanning them is geometry the model did not have.
 
-## Result of the tab bridge — negative
+## Result of the tab bridge — geometry exists (user-verified)
+
+**Correction.** Checked in the UI: the surface is there and correct in this document and in the window
+document (`41f594a8…`). What failed was the **instrument**: enumerating sheet bodies with
+`qBodyType(qEverything(EntityType.BODY), BodyType.SHEET)` did not list either patch, and
+`bodydetails` only reports solids (the plate still shows 10 faces, the bridge still 4 × 6-face bodies).
+So "no surface appeared" was a false negative; the tool builds these patches.
+
+What remains open is a **measurement** method for a boundary-surface patch — the area check has to be
+found, not assumed. Until then these two runs are confirmed visually, not numerically.
+
+## Earlier reading of the same run (superseded)
 
 Built in `22dd55ed437a23b7061e789a` (plates at z = 0..5 and 40..45, tabs at x = −1..0 and 40..41):
 

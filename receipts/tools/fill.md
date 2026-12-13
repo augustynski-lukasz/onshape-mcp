@@ -38,6 +38,21 @@ One group per side of the boundary; several groups close complex openings.
 | `merge` | false | true merges the patch into the solid it touches | leaving it false gives a separate sheet body |
 | `guides` | — | extra curves that steer the patch | a guide that does not reach both sides distorts it |
 
+## Fill or boundary surface?
+
+Both make a surface patch; the difference is how many sides the boundary has and how much control the
+surface needs (Onshape help, *Fill* and *Boundary Surface*):
+
+| | `fill` | `boundary surface` |
+| --- | --- | --- |
+| boundary | **any number of segments**, but one fully closed chain | exactly **four sides**: 2 U + 2 V profiles |
+| continuity | per edge: position / tangency / curvature, with adjacent faces | per profile: none, normal to profile, tangent to profile, match tangent, match curvature, normal/tangent direction |
+| shaping | guides — curves or vertices, precise or sampled | magnitude per profile; more control by construction |
+| quality | quicker, good for patching irregular holes | smoother, higher-quality surface — the tool for a fairing |
+| typical use | repair an import, close a many-sided gap, enclose a surface model into a solid | blend or transition where four curves bound the patch and smoothness matters |
+
+Rule of thumb: **four-sided and smooth → boundary surface; anything else → fill.**
+
 ## Verify
 
 Count **sheet** bodies, not solids:

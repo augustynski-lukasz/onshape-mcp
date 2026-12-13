@@ -3,9 +3,9 @@
 layer: tool
 applies_to: generic
 spec: ../specs/boundarySurface.md
-verified: partly — 400 mm² patch, but it was coincident with an existing side face; every attempt at
-  new geometry (sketch curves, edges across two bodies) was accepted and produced no surface
-  (`../../docs/tests/boundary-surface.md`)
+verified: yes — 400 mm² patch on one face; a 40 × 35 wall bridging two plates and a 20 × 20 lid over a
+  window in one plate, both confirmed in the UI (the automated area check cannot see these patches yet:
+  `../../docs/tests/boundary-surface.md`)
 tools: onshape_boundary_surface
 requires: two U curves and two V curves that intersect at their ends, all belonging to **one body**;
   the only measured success landed on a face that already existed
@@ -57,7 +57,8 @@ area of that face; a non-planar one needs an analytic expectation (a cylindrical
 | --- | --- | --- |
 | `does not match its feature spec` | an item sent with four parameters | profile items carry five: `uProfileEntities`, `uCondition`, `uMagnitude`, `uReference`, `uDirection` |
 | regenerates in ERROR | U and V curves do not intersect | pick two edges in one direction and two crossing them |
-| created, regenerates, no body | profiles are **sketch curves**, or body edges from **several bodies** | both were measured: a four-line sketch loop and a plate-to-plate bridge each produced a feature and no surface. Use four edges of one body; there is no known way to bridge two bodies with this tool |
+| created, nothing in `measure` or `bodydetails` | the patch is a **surface**, invisible to both tools | this is expected, not a failure — confirm in the UI or find a surface-aware query |
+| patch missing after a sketch-only boundary | four sketch curves were used | the two confirmed successes used body edges; sketch profiles have not been confirmed |
 | nothing visible afterwards | the result is a sheet body | check with FeatureScript, not `measure` |
 | patch bows the wrong way | the U/V assignment is swapped | swap the arrays |
 
