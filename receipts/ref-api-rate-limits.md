@@ -39,8 +39,19 @@ curl -s -o /dev/null -D - -u "$ONSHAPE_ACCESS_KEY:$ONSHAPE_SECRET_KEY" \
 - Responses with 4xx do not consume the annual quota, but they do occupy the endpoint window.
 - The server retries a 429 with backoff, so an exhausted window looks like a hanging call.
 
-## Reference run
+`retry-after` is the only reliable answer to "when does it come back": the same endpoint recovered
+after 19 h in one measurement and after 16 min in another, and neighbouring endpoints were serving
+normally during both.
 
-After a day of builds: `GET /features` → `429`, remaining 0, `retry-after: 69905` (~19 h 25 min);
+## Reference runs
+
+**Heavy build day.** `GET /features` → `429`, remaining 0, `retry-after: 69905` (~19 h 25 min);
 `/elements` → `200` remaining 8901; `/sessioninfo` → `200` remaining 3000.
-After the reset: `200`, remaining 100; after 12 reads, 88; ~60 writes in one build script raised no 429.
+After the reset: `200`, remaining 100; after 12 reads, 88; ~60 writes in one build script raised no
+429.
+
+**Same hour, five endpoints (2026-12-13).** `GET /features` → `429`, remaining 0,
+`retry-after: 992` (~16 min); `…/bodydetails` → `200`, remaining **473 of 500**;
+`…/massproperties` → `200`, remaining **3000**; `…/shadedviews` → `200`, remaining **500**;
+`GET /documents/<did>` → `200`, remaining **3000**. Only the features bucket was blocked — which is
+why a verification pass that avoids `get_features` keeps running while the UI-facing calls fail.
