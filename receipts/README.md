@@ -5,6 +5,13 @@ Executable procedures for an agent driving this server. **Detail first, generali
 A receipt states which tool to call, with which arguments, in what order, and how to prove the
 result. Nothing here explains Onshape for its own sake.
 
+## Snapshots, not diaries
+
+A receipt describes the world **as it is now**: no "correction" blocks, no "previously this failed"
+paragraphs. When a run changes what a receipt says, rewrite the receipt and record the change in
+[`../docs/verification-log.md`](../docs/verification-log.md). A file that grows a new section every
+afternoon stops being readable, which defeats the point of having it.
+
 ## Layers
 
 Read upward, never downward: a general receipt never repeats what a more specific one says — it
