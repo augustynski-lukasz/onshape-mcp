@@ -897,7 +897,7 @@ export function buildCircleAxisSketch(input: {
 }
 
 export interface SketchEntitySpec {
-  type: "line" | "circle" | "rectangle" | "arc" | "spline" | "point" | "ellipse" | "conic" | "bezier" | "bspline";
+  type: "line" | "circle" | "rectangle" | "arc" | "arc3" | "spline" | "point" | "ellipse" | "conic" | "bezier" | "bspline";
   rho?: number;
   degree?: number;
   knots?: number[];
@@ -906,6 +906,7 @@ export interface SketchEntitySpec {
   rotation?: number;
   construction?: boolean;
   start?: unknown;
+  middle?: unknown;
   end?: unknown;
   center?: unknown;
   radius?: number;
@@ -955,6 +956,28 @@ export function buildSketchFromEntities(input: {
           ),
         );
         break;
+      case "arc3": {
+        // three-point arc: the circle is the circumcircle of start/mid/end, and the sweep is chosen
+        // so it passes through `mid` — the UI's "3 point arc" writes the same two angles.
+        if (!entity.start || !entity.middle || !entity.end) {
+          throw new Error("An arc3 needs start, middle and end points.");
+        }
+        const a = parsePoint2(entity.start);
+        const b = parsePoint2(entity.middle);
+        const c = parsePoint2(entity.end);
+        const { center, radius } = circumcircleOf(a, b, c);
+        const angle = (p: Point2) => {
+          const deg = (Math.atan2(p[1] - center[1], p[0] - center[0]) * 180) / Math.PI;
+          return deg < 0 ? deg + 360 : deg;
+        };
+        const [a0, am, a1] = [angle(a), angle(b), angle(c)];
+        const ccwSweep = (from: number, to: number) => (to - from + 360) % 360;
+        const throughMid = ccwSweep(a0, a1);
+        const start = ccwSweep(a0, am) < throughMid ? a0 : a1;
+        const end = start === a0 ? a1 : a0;
+        out.push(arcEntity(id, center, radius, start, end, construction));
+        break;
+      }
       case "spline": {
         const points = (entity.points as unknown[] | undefined) ?? [];
         if (!points.length) throw new Error("A spline needs a points list.");
@@ -1142,4 +1165,147 @@ export function ellipseEntity(
     geometry,
     isConstruction: Boolean(opts.isConstruction),
   };
+}
+
+
+/** Straight slot: two parallel lines capped by two semicircles, tangent at both ends.
+ *
+ *  `length` means the OVERALL length by default; with `mode: "center_to_center"` it is the distance
+ *  between the two arc centres, which is how a bolt slot is dimensioned on a drawing. The area is
+ *  `width · (overall − width) + π · (width/2)²`. */
+export function buildSlotSketch(input: {
+  name: string;
+  plane: string;
+  planeFeatureId?: string;
+  length: number;
+  width: number;
+  mode?: "overall" | "center_to_center";
+  centered?: boolean;
+}): Feature {
+  if (input.width <= 0) throw new Error("Slot width must be positive.");
+  const overall = input.mode === "center_to_center" ? input.length + input.width : input.length;
+  if (overall <= input.width) throw new Error("Slot overall length must exceed its width.");
+  const r = input.width / 2;
+  const x0 = input.centered ? -overall / 2 : 0;
+  const left = x0 + r;
+  const right = x0 + overall - r;
+
+  const bottom = lineEntity("slot.bottom", [left, 0], [right, 0]);
+  const top = lineEntity("slot.top", [right, input.width], [left, input.width]);
+  // Each arc starts where one line ends and finishes where the other begins: the same pairing rule
+  // as the sketch fillet, where a swapped pair is silently dragged by the solver.
+  const leftArc = arcEntity("slot.left", [left, r], r, 90, 270);
+  const rightArc = arcEntity("slot.right", [right, r], r, 270, 90);
+
+  const constraints: Feature[] = [
+    pSingleConstraint({ id: "slot.h.bottom", constraintType: "HORIZONTAL", target: "slot.bottom" }),
+    pSingleConstraint({ id: "slot.h.top", constraintType: "HORIZONTAL", target: "slot.top" }),
+    pPairConstraint({ id: "slot.c1", constraintType: "COINCIDENT", first: "slot.left.end", second: "slot.bottom.start" }),
+    pPairConstraint({ id: "slot.c2", constraintType: "COINCIDENT", first: "slot.bottom.end", second: "slot.right.start" }),
+    pPairConstraint({ id: "slot.c3", constraintType: "COINCIDENT", first: "slot.right.end", second: "slot.top.start" }),
+    pPairConstraint({ id: "slot.c4", constraintType: "COINCIDENT", first: "slot.top.end", second: "slot.left.start" }),
+    pRelation({ id: "slot.t1", constraintType: "TANGENT", first: "slot.bottom", second: "slot.left" }),
+    pRelation({ id: "slot.t2", constraintType: "TANGENT", first: "slot.bottom", second: "slot.right" }),
+    pRelation({ id: "slot.t3", constraintType: "TANGENT", first: "slot.top", second: "slot.left" }),
+    pRelation({ id: "slot.t4", constraintType: "TANGENT", first: "slot.top", second: "slot.right" }),
+    pRelation({ id: "slot.eq", constraintType: "EQUAL", first: "slot.left", second: "slot.right" }),
+  ];
+  return sketchFeature({ ...input, entities: [bottom, top, leftArc, rightArc], constraints });
+}
+
+/** Regular polygon: `sides` equal lines. `radius` is the vertex radius (inscribed in a circle);
+ *  a circumscribed polygon divides it by cos(π/n) first, because that is what a drawing quotes. */
+export function buildPolygonSketch(input: {
+  name: string;
+  plane: string;
+  planeFeatureId?: string;
+  sides: number;
+  radius: number;
+  rotation?: number;
+  circumscribed?: boolean;
+}): Feature {
+  if (!Number.isInteger(input.sides) || input.sides < 3) throw new Error("A polygon needs at least 3 sides.");
+  if (input.radius <= 0) throw new Error("Polygon radius must be positive.");
+  const n = input.sides;
+  const vertexRadius = input.circumscribed ? input.radius / Math.cos(Math.PI / n) : input.radius;
+  const spin = ((input.rotation ?? 0) * Math.PI) / 180;
+  const point = (k: number): Point2 => [
+    vertexRadius * Math.cos(spin + (2 * Math.PI * k) / n),
+    vertexRadius * Math.sin(spin + (2 * Math.PI * k) / n),
+  ];
+  const entities: Feature[] = [];
+  for (let k = 0; k < n; k += 1) entities.push(lineEntity(`poly.${k}`, point(k), point(k + 1)));
+  const constraints: Feature[] = [];
+  for (let k = 1; k < n; k += 1) {
+    constraints.push(pRelation({ id: `poly.eq.${k}`, constraintType: "EQUAL", first: "poly.0", second: `poly.${k}` }));
+  }
+  return sketchFeature({ ...input, entities, constraints });
+}
+
+/** Rectangle with chamfered corners: the four sides are trimmed and a straight cut line joins the
+ *  trim points. Same corner order as the fillet version: bl, br, tr, tl. */
+export function buildChamferRectangleSketch(input: {
+  name: string;
+  plane: string;
+  planeFeatureId?: string;
+  corner1: Point2;
+  corner2: Point2;
+  distance: number;
+  corners?: Array<"bl" | "br" | "tr" | "tl">;
+}): Feature {
+  const [x1, y1] = [Math.min(input.corner1[0], input.corner2[0]), Math.min(input.corner1[1], input.corner2[1])];
+  const [x2, y2] = [Math.max(input.corner1[0], input.corner2[0]), Math.max(input.corner1[1], input.corner2[1])];
+  if (x1 === x2 || y1 === y2) throw new Error("Rectangle corners must differ in both x and y.");
+  const d = input.distance;
+  if (d <= 0) throw new Error("Chamfer distance must be positive.");
+  if (2 * d >= Math.min(x2 - x1, y2 - y1)) throw new Error("Chamfer distance leaves no side length.");
+  const wanted = new Set(input.corners ?? ["bl", "br", "tr", "tl"]);
+  const at = (corner: "bl" | "br" | "tr" | "tl") => wanted.has(corner);
+
+  const bottomStart: Point2 = at("bl") ? [x1 + d, y1] : [x1, y1];
+  const bottomEnd: Point2 = at("br") ? [x2 - d, y1] : [x2, y1];
+  const rightStart: Point2 = at("br") ? [x2, y1 + d] : [x2, y1];
+  const rightEnd: Point2 = at("tr") ? [x2, y2 - d] : [x2, y2];
+  const topStart: Point2 = at("tr") ? [x2 - d, y2] : [x2, y2];
+  const topEnd: Point2 = at("tl") ? [x1 + d, y2] : [x1, y2];
+  const leftStart: Point2 = at("tl") ? [x1, y2 - d] : [x1, y2];
+  const leftEnd: Point2 = at("bl") ? [x1, y1 + d] : [x1, y1];
+
+  const entities: Feature[] = [
+    lineEntity("rect.bottom", bottomStart, bottomEnd),
+    lineEntity("rect.right", rightStart, rightEnd),
+    lineEntity("rect.top", topStart, topEnd),
+    lineEntity("rect.left", leftStart, leftEnd),
+  ];
+  const constraints: Feature[] = [
+    pSingleConstraint({ id: "rect.horizontal", constraintType: "HORIZONTAL", target: "rect.bottom" }),
+    pPairConstraint({ id: "rect.horizontal.2", constraintType: "PARALLEL", first: "rect.top", second: "rect.bottom" }),
+    pPairConstraint({ id: "rect.parallel.2", constraintType: "PARALLEL", first: "rect.left", second: "rect.right" }),
+    pPairConstraint({ id: "rect.perpendicular", constraintType: "PERPENDICULAR", first: "rect.bottom", second: "rect.right" }),
+  ];
+  const cuts: Array<{ corner: "bl" | "br" | "tr" | "tl"; from: Point2; to: Point2 }> = [
+    { corner: "bl", from: [x1, y1 + d], to: [x1 + d, y1] },
+    { corner: "br", from: [x2 - d, y1], to: [x2, y1 + d] },
+    { corner: "tr", from: [x2, y2 - d], to: [x2 - d, y2] },
+    { corner: "tl", from: [x1 + d, y2], to: [x1, y2 - d] },
+  ];
+  for (const cut of cuts) {
+    if (!at(cut.corner)) continue;
+    entities.push(lineEntity(`chamfer.${cut.corner}`, cut.from, cut.to));
+    constraints.push(
+      pPairConstraint({ id: `chamfer.${cut.corner}.a`, constraintType: "COINCIDENT", first: `chamfer.${cut.corner}.start`, second: sidePoint(cut.corner, "from") }),
+      pPairConstraint({ id: `chamfer.${cut.corner}.b`, constraintType: "COINCIDENT", first: `chamfer.${cut.corner}.end`, second: sidePoint(cut.corner, "to") }),
+    );
+  }
+  return sketchFeature({ ...input, entities, constraints });
+}
+
+function sidePoint(corner: "bl" | "br" | "tr" | "tl", end: "from" | "to"): string {
+  const map: Record<string, string> = {
+    "bl.from": "rect.left.end", "bl.to": "rect.bottom.start",
+    "br.from": "rect.bottom.end", "br.to": "rect.right.start",
+    "tr.from": "rect.right.end", "tr.to": "rect.top.start",
+    "tl.from": "rect.top.end", "tl.to": "rect.left.start",
+  };
+  return map[`${corner}.${end}`];
 }

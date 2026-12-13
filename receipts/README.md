@@ -57,6 +57,7 @@ Regenerate this index whenever a receipt is added — the tables below are built
 | `ref-shape-encodings.md` | generic | One shape, several encodings — and which one survives a human edit |
 | `ref-sketch-entity-payloads.md` | generic | Sketch entity payloads and how a loop closes |
 | `ref-sketch-fillet-encoding.md` | specific | How a UI sketch fillet is encoded |
+| `ref-sketch-tools.md` | generic | Sketch tools: what this server covers |
 
 **Layer 2 — procedures**
 
@@ -105,6 +106,9 @@ Regenerate this index whenever a receipt is added — the tables below are built
 | [`tools/revolve.md`](tools/revolve.md) | yes | revolve — spin a profile around an axis |
 | [`tools/rib.md`](tools/rib.md) | no | rib — a thin wall standing on an existing body |
 | [`tools/shell.md`](tools/shell.md) | yes | shell — hollow a body, optionally leaving a face open |
+| [`tools/sketch-chamfer.md`](tools/sketch-chamfer.md) | no | sketch chamfer — a rectangle with cut corners |
+| [`tools/sketch-polygon.md`](tools/sketch-polygon.md) | no | sketch polygon — a regular polygon as one closed profile |
+| [`tools/sketch-slot.md`](tools/sketch-slot.md) | no | sketch slot — a straight slot as one closed profile |
 | [`tools/split.md`](tools/split.md) | yes | split — cut a body with a plane or a surface |
 | [`tools/sweep.md`](tools/sweep.md) | yes | sweep — drag a profile along a path |
 | [`tools/thicken.md`](tools/thicken.md) | yes | thicken — turn a sketch region into a wall of a given thickness |

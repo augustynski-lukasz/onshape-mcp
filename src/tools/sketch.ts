@@ -12,6 +12,9 @@ import {
   buildLineSketch,
   buildRectangleSketch,
   buildSketchFromEntities,
+  buildSlotSketch,
+  buildPolygonSketch,
+  buildChamferRectangleSketch,
 } from "../builders/sketch.js";
 import { addPartStudioFeature } from "./feature-helpers.js";
 import { nameShape, point2Shape, targetShape, validateShape } from "./shapes.js";
@@ -213,6 +216,101 @@ export const sketchTools: ToolDef[] = [
         }),
       ),
   },
+
+  {
+    name: "onshape_sketch_slot",
+    title: "Sketch a slot",
+    description:
+      "Add a straight slot: two parallel sides capped by two semicircles, tangent and equal, ready to extrude or " +
+      "cut. `length` is the overall length by default; with mode=center_to_center it is the distance between the " +
+      "arc centres. Area = width·(overall − width) + π·(width/2)².",
+    inputSchema: {
+      ...targetShape,
+      ...validateShape,
+      plane: planeShape,
+      plane_feature: planeFeatureShape,
+      name: nameShape("Slot"),
+      length: z.number().positive().describe(`Overall length in ${unitName()}, or centre-to-centre with mode=center_to_center.`),
+      width: z.number().positive().describe(`Slot width (the diameter of the end arcs), in ${unitName()}.`),
+      mode: z.enum(["overall", "center_to_center"]).optional().describe("How `length` is measured (default overall)."),
+      centered: z.boolean().optional().describe("Centre the slot on the sketch origin instead of starting at x = 0."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildSlotSketch({
+          name: args.name ?? "Slot",
+          plane: args.plane ?? "Front",
+          planeFeatureId: args.plane_feature,
+          length: args.length,
+          width: args.width,
+          mode: args.mode,
+          centered: args.centered,
+        }),
+      ),
+  },
+  {
+    name: "onshape_sketch_polygon",
+    title: "Sketch a regular polygon",
+    description:
+      "Add a regular polygon of `sides` equal lines. The radius is the vertex radius (the circumscribed circle) " +
+      "unless circumscribed=true, which takes the apothem — the number a drawing usually quotes.",
+    inputSchema: {
+      ...targetShape,
+      ...validateShape,
+      plane: planeShape,
+      plane_feature: planeFeatureShape,
+      name: nameShape("Polygon"),
+      sides: z.number().int().min(3).describe("Number of sides."),
+      radius: z.number().positive().describe(`Vertex radius, or apothem with circumscribed=true, in ${unitName()}.`),
+      rotation: z.number().optional().describe("Rotation of the first vertex in degrees (default 0, on +X)."),
+      circumscribed: z.boolean().optional().describe("Treat `radius` as the apothem instead of the vertex radius."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildPolygonSketch({
+          name: args.name ?? "Polygon",
+          plane: args.plane ?? "Front",
+          planeFeatureId: args.plane_feature,
+          sides: args.sides,
+          radius: args.radius,
+          rotation: args.rotation,
+          circumscribed: args.circumscribed,
+        }),
+      ),
+  },
+  {
+    name: "onshape_sketch_chamfer",
+    title: "Sketch a rectangle with chamfered corners",
+    description:
+      "Add a rectangle whose corners are cut at 45° by straight lines at `distance` along both sides. Same corner " +
+      "order as the fillet option: bl, br, tr, tl.",
+    inputSchema: {
+      ...targetShape,
+      ...validateShape,
+      plane: planeShape,
+      plane_feature: planeFeatureShape,
+      name: nameShape("Chamfered rectangle"),
+      corner1: point2Shape("First corner."),
+      corner2: point2Shape("Opposite corner."),
+      distance: z.number().positive().describe(`Chamfer leg length in ${unitName()}.`),
+      corners: z
+        .array(z.enum(["bl", "br", "tr", "tl"]))
+        .optional()
+        .describe("Which corners to chamfer (default all four)."),
+    },
+    handler: (args, ctx) =>
+      addPartStudioFeature(ctx, args, () =>
+        buildChamferRectangleSketch({
+          name: args.name ?? "Chamfered rectangle",
+          plane: args.plane ?? "Front",
+          planeFeatureId: args.plane_feature,
+          corner1: parsePoint2(args.corner1),
+          corner2: parsePoint2(args.corner2),
+          distance: args.distance,
+          corners: args.corners,
+        }),
+      ),
+  },
   {
     name: "onshape_create_sketch",
     title: "Sketch arbitrary entities",
@@ -227,7 +325,7 @@ export const sketchTools: ToolDef[] = [
       entities: z
         .array(
           z.object({
-            type: z.enum(["line", "circle", "rectangle", "arc", "spline", "point", "ellipse", "conic", "bezier", "bspline"]),
+            type: z.enum(["line", "circle", "rectangle", "arc", "arc3", "spline", "point", "ellipse", "conic", "bezier", "bspline"]),
             construction: z.boolean().optional().describe("Construction geometry: guides the model, makes no region."),
             start: z.any().optional().describe("Line start [x, y]."),
             end: z.any().optional().describe("Line end [x, y]."),
@@ -235,6 +333,7 @@ export const sketchTools: ToolDef[] = [
             radius: z.number().optional().describe(`Circle or arc radius, in ${unitName()}.`),
             corner1: z.any().optional().describe("Rectangle corner [x, y]."),
             corner2: z.any().optional().describe("Opposite rectangle corner [x, y]."),
+            middle: z.any().optional().describe("Middle point for type=arc3 (the arc passes through it)."),
             start_angle: z.number().optional().describe("Arc or elliptical-arc start angle in degrees, counter-clockwise from +X."),
             end_angle: z.number().optional().describe("Arc or elliptical-arc end angle in degrees."),
             minor_radius: z.number().optional().describe(`Ellipse minor semi-axis, in ${unitName()}.`),

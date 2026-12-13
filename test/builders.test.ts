@@ -3,6 +3,7 @@ import "./support/inch-mode.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { toMeters } from "../src/builders/params.js";
 import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap, buildFill, buildBoundarySurface, buildConstructionPlane, buildDeleteBodies, buildIntersectionCurve, buildDraft, buildThicken } from "../src/builders/features.js";
 import {
   buildCircleSketch,
@@ -10,6 +11,9 @@ import {
   circumcircleOf,
   buildSketchFromEntities,
   buildToolRectangleSketch,
+  buildSlotSketch,
+  buildPolygonSketch,
+  buildChamferRectangleSketch,
 } from "../src/builders/sketch.js";
 import { buildLoft } from "../src/builders/features.js";
 import { buildFeatureFromSpec } from "../src/builders/spec-feature.js";
@@ -912,4 +916,58 @@ test("wrap carries a merge scope and the boolean scope query", () => {
   assert.equal(params.find((p) => p.parameterId === "defaultScope")?.value, true,
     "an ADD/REMOVE wrap without a scope has no target body");
   assert.ok(params.find((p) => p.parameterId === "booleanScope"), "booleanScope must be present");
+});
+
+test("a slot is two lines and two tangent semicircles", () => {
+  const f = buildSlotSketch({ name: "slot", plane: "Front", length: 50, width: 10 }) as any;
+  const entities = f.feature.entities;
+  assert.equal(entities.length, 4);
+  const kinds = entities.map((e: any) => e.geometry.btType);
+  assert.equal(kinds.filter((k: string) => k.includes("Circle")).length, 2);
+  assert.equal(kinds.filter((k: string) => k.includes("Line")).length, 2);
+  const constraints = f.feature.constraints.map((c: any) => c.constraintType);
+  assert.equal(constraints.filter((c: string) => c === "TANGENT").length, 4);
+  assert.ok(constraints.includes("EQUAL"));
+
+  const wide = buildSlotSketch({ name: "slot", plane: "Front", length: 40, width: 10, mode: "center_to_center" }) as any;
+  const bottom = wide.feature.entities.find((e: any) => e.entityId === "slot.bottom");
+  assert.ok(Math.abs(bottom.endParam - toMeters(40)) < 1e-9, "centre-to-centre 40 plus one width gives an overall 50");
+
+  const centred = buildSlotSketch({ name: "slot", plane: "Front", length: 50, width: 10, centered: true }) as any;
+  const arc = centred.feature.entities.find((e: any) => e.entityId === "slot.left");
+  assert.ok(Math.abs(arc.geometry.xCenter - toMeters(-20)) < 1e-9, "centred slot starts at -25, so the left arc centre is at -20");
+});
+
+test("a polygon writes one line per side with equal relations", () => {
+  const f = buildPolygonSketch({ name: "hex", plane: "Front", sides: 6, radius: 20 }) as any;
+  assert.equal(f.feature.entities.length, 6);
+  assert.equal(f.feature.constraints.length, 5);
+  const first = f.feature.entities[0].geometry;
+  assert.ok(Math.abs(first.pntX - toMeters(20)) < 1e-9, "first vertex sits on +X at the vertex radius");
+  const circ = buildPolygonSketch({ name: "hex", plane: "Front", sides: 6, radius: 20, circumscribed: true }) as any;
+  assert.ok(Math.abs(circ.feature.entities[0].geometry.pntX - toMeters(23.094)) < 1e-6, "apothem 20 gives a 23.094 vertex radius");
+});
+
+test("a chamfered rectangle trims the sides and adds one cut per corner", () => {
+  const f = buildChamferRectangleSketch({
+    name: "plate", plane: "Front", corner1: [0, 0], corner2: [40, 30], distance: 5,
+  }) as any;
+  assert.equal(f.feature.entities.length, 8);
+  const bottom = f.feature.entities.find((e: any) => e.entityId === "rect.bottom");
+  assert.ok(Math.abs(bottom.geometry.pntX - toMeters(5)) < 1e-9, "bottom starts 5 mm in");
+  const two = buildChamferRectangleSketch({
+    name: "plate", plane: "Front", corner1: [0, 0], corner2: [40, 30], distance: 5, corners: ["bl", "tr"],
+  }) as any;
+  assert.equal(two.feature.entities.length, 6);
+});
+
+test("a three-point arc passes through its middle point", () => {
+  const f = buildSketchFromEntities({
+    name: "arc", plane: "Front",
+    entities: [{ type: "arc3", start: [0, 0], middle: [10, 10], end: [20, 0] }],
+  }) as any;
+  const arc = f.feature.entities[0];
+  assert.ok(Math.abs(arc.geometry.xCenter - toMeters(10)) < 1e-9);
+  assert.ok(Math.abs(arc.geometry.yCenter) < 1e-9);
+  assert.ok(Math.abs(arc.geometry.radius - toMeters(10)) < 1e-9);
 });
