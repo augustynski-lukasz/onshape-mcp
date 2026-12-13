@@ -45,6 +45,21 @@ The surface regenerated in **ERROR** the first time the ids were passed: the U a
 actually cross at their ends. Two horizontal edges plus two vertical edges of the same face work; two
 edges of the same direction do not.
 
+## Correction: sketch curves are not accepted, and the closed loop fooled the check
+
+Trying to build the bridge revealed two things:
+
+1. **Four body edges work** (the 400 mm² run above), **four sketch curves do not.** A boundary surface
+   over four sketch lines is created and regenerates, but adds no body. Mixing body edges (U) with
+   sketch curves (V) fails the same way, silently.
+2. A closed sketch loop is itself reported as a **sheet body** of the same area as the patch would be,
+   which made an earlier "1 400 mm² patch" look successful when it was only the sketch region. The
+   area check has to diff the sheet set and the boundary must be made of body edges.
+
+The bridge test therefore needs the rails to be **body edges**: two thin vertical tabs standing at
+x = 0 and x = 40 give the two vertical edges, the plates give the horizontal ones, and the patch
+spanning them is geometry the model did not have.
+
 ## Limitation of this test (found in review)
 
 The patch is **coincident with an existing side face** — the four boundaries are the edges of a face the

@@ -15,17 +15,21 @@ import sys
 from mcp_client import Mcp
 
 
-def sheet_area(m: Mcp, did: str, ws: str, elem: str, feature: str) -> tuple[int, float]:
+def sheet_areas(m: Mcp, did: str, ws: str, elem: str) -> list[float]:
+    """Every sheet body in the studio, in mm2.
+
+    `qCreatedBy(featureId, BODY)` does not attribute a boundary-surface patch to its feature (a fill
+    patch is attributed, this one is not), so the check has to diff the whole set. Construction planes
+    also come back as 150 x 150 mm sheets — they are constant and cancel out in the diff."""
     script = (
         'function(context is Context, queries) {'
-        f' var sheets = evaluateQuery(context, qBodyType(qCreatedBy(makeId("{feature}"), EntityType.BODY), BodyType.SHEET));'
-        ' var total = 0 * meter^2;'
-        ' for (var b in sheets) { total = total + evArea(context, {"entities" : b}); }'
-        ' return toString(size(sheets)) ~ "|" ~ toString(total / (millimeter^2)); }'
+        ' var s = evaluateQuery(context, qBodyType(qEverything(EntityType.BODY), BodyType.SHEET));'
+        ' var a = [];'
+        ' for (var b in s) { a = append(a, evArea(context, {"entities" : b}) / (millimeter^2)); }'
+        ' return a; }'
     )
     out = m.ok("onshape_eval_featurescript", {"doc": did, "ws": ws, "elem": elem, "script": script}, pause=1.0)
-    count, area = str(out.get("value")).split("|")
-    return int(count), float(area)
+    return sorted(float(v) for v in (out.get("value") or []))
 
 
 def edge_at(m: Mcp, did: str, ws: str, elem: str, z: float, y: float) -> str:
@@ -77,27 +81,27 @@ def main() -> int:
             "sketch": upper["featureId"], "depth": 5,
         }, pause=1.5)
 
-        # two vertical lines in free space: x = 0 and x = 40, from the lower plate's top to the upper
-        # plate's bottom. They are sketch curves, not body edges — the plates do not have these edges.
-        rails = m.ok("onshape_create_sketch", {
-            "doc": did, "ws": ws, "elem": elem, "name": "rails", "plane": "Front",
+        # The four boundaries are one sketch on the y = 0 plane: two horizontal lines at the plate
+        # levels and two vertical rails between them. Mixing body edges (U) with sketch curves (V)
+        # was tried first and silently produced no surface: the feature regenerated, nothing appeared.
+        loop = m.ok("onshape_create_sketch", {
+            "doc": did, "ws": ws, "elem": elem, "name": "bridge loop", "plane": "Front",
             "entities": [
-                {"type": "line", "start": [0, 5], "end": [0, 40]},
+                {"type": "line", "start": [0, 5], "end": [40, 5]},
                 {"type": "line", "start": [40, 5], "end": [40, 40]},
+                {"type": "line", "start": [40, 40], "end": [0, 40]},
+                {"type": "line", "start": [0, 40], "end": [0, 5]},
             ],
         }, pause=1.5)
-        rail_ids = [f"{rails['featureId']}.e0", f"{rails['featureId']}.e1"]
+        lid = loop["featureId"]
+        u1, v1, u2, v2 = (f"{lid}.e{i}" for i in range(4))
+        print("bridge loop:", lid, [u1, v1, u2, v2])
 
-        lower_edge = edge_at(m, did, ws, elem, 0.005, 0.0)
-        upper_edge = edge_at(m, did, ws, elem, 0.040, 0.0)
-        print("lower plate top edge:", lower_edge)
-        print("upper plate bottom edge:", upper_edge)
-        print("rail curves:", rail_ids)
-
+        before = sheet_areas(m, did, ws, elem)
         bs = m.call("onshape_boundary_surface", {
             "doc": did, "ws": ws, "elem": elem, "name": "bridging wall",
-            "u_profiles": [{"ids": [lower_edge]}, {"ids": [upper_edge]}],
-            "v_profiles": [{"ids": [rail_ids[0]]}, {"ids": [rail_ids[1]]}],
+            "u_profiles": [{"ids": [u1]}, {"ids": [u2]}],
+            "v_profiles": [{"ids": [v1]}, {"ids": [v2]}],
         }, pause=1.8)
         print("boundary surface:", str(bs)[:220])
         feature = (bs.get("result") or {}).get("featureId")
@@ -105,9 +109,12 @@ def main() -> int:
             print("FAIL")
             return 1
 
-        count, area = sheet_area(m, did, ws, elem, feature)
-        print(f"sheet bodies: {count}, area {area:.1f} mm2 (expected 1 x 1400)")
-        ok = count == 1 and abs(area - 1400) < 1
+        after = sheet_areas(m, did, ws, elem)
+        new_areas = list(after)
+        for value in before:
+            new_areas.remove(value)
+        print(f"new sheet areas: {[round(a, 1) for a in new_areas]} (expected one 1400)")
+        ok = len(new_areas) == 1 and abs(new_areas[0] - 1400) < 1
         print("PASS" if ok else "FAIL")
         return 0 if ok else 1
     finally:

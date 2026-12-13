@@ -5,7 +5,8 @@ applies_to: generic
 spec: ../specs/boundarySurface.md
 verified: partly — one sheet body of 400 mm² on a planar boundary; the new-geometry bridge is pending (`../../docs/tests/boundary-surface.md`)
 tools: onshape_boundary_surface
-requires: two U curves and two V curves that intersect at their ends
+requires: two U curves and two V curves that intersect at their ends — **body edges**; sketch curves are
+  accepted by the payload but produce no surface
 
 ## When to use / not use
 
@@ -54,6 +55,7 @@ area of that face; a non-planar one needs an analytic expectation (a cylindrical
 | --- | --- | --- |
 | `does not match its feature spec` | an item sent with four parameters | profile items carry five: `uProfileEntities`, `uCondition`, `uMagnitude`, `uReference`, `uDirection` |
 | regenerates in ERROR | U and V curves do not intersect | pick two edges in one direction and two crossing them |
+| created, regenerates, no body | the profiles are **sketch curves** — accepted, but no surface is produced | use body edges; a closed sketch loop also shows up as a sheet body of its own area, which can be mistaken for the patch |
 | nothing visible afterwards | the result is a sheet body | check with FeatureScript, not `measure` |
 | patch bows the wrong way | the U/V assignment is swapped | swap the arrays |
 
