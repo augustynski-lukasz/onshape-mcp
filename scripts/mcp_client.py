@@ -1,0 +1,75 @@
+"""Minimal stdio client for the onshape-mcp server, shared by the per-tool test scripts."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+
+RUN = os.environ.get("ONSHAPE_MCP_RUN", "/home/hermes/mcp/onshape-rest/run.sh")
+TESTS_FOLDER = "22d43a893b69da87fba47a3a"
+
+
+class Mcp:
+    def __init__(self, client: str = "tool-test") -> None:
+        env = dict(os.environ, ONSHAPE_MCP_MAX_RESPONSE_BYTES="8000000")
+        self.p = subprocess.Popen(
+            [RUN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, env=env
+        )
+        self.id = 0
+        self.send({"jsonrpc": "2.0", "id": 0, "method": "initialize",
+                   "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                              "clientInfo": {"name": client, "version": "0"}}})
+        self.read()
+        self.send({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}})
+
+    def send(self, obj: dict) -> None:
+        assert self.p.stdin
+        self.p.stdin.write(json.dumps(obj) + "\n")
+        self.p.stdin.flush()
+
+    def read(self) -> dict:
+        assert self.p.stdout
+        line = self.p.stdout.readline()
+        if not line:
+            raise RuntimeError("server closed the connection")
+        return json.loads(line)
+
+    def call(self, name: str, args: dict, pause: float = 0.8) -> dict:
+        time.sleep(pause)
+        self.id += 1
+        self.send({"jsonrpc": "2.0", "id": self.id, "method": "tools/call",
+                   "params": {"name": name, "arguments": args}})
+        res = self.read().get("result", {})
+        text = "".join(c.get("text", "") for c in res.get("content", []) if c.get("type") == "text")
+        try:
+            payload = json.loads(text)
+        except Exception:
+            payload = {"raw": text}
+        return payload
+
+    def ok(self, name: str, args: dict, pause: float = 0.8) -> dict:
+        out = self.call(name, args, pause)
+        if out.get("isError"):
+            raise RuntimeError(f"{name}: {out.get('raw') or out}")
+        return out.get("result", out)
+
+    def new_document(self, name: str, description: str, studio: str) -> tuple[str, str, str]:
+        doc = self.ok("onshape_create_document", {
+            "name": name, "public": True, "folder": TESTS_FOLDER, "description": description,
+        })
+        did = doc.get("id") or doc.get("documentId")
+        ws = doc.get("defaultWorkspace", {}).get("id") or doc.get("workspaceId")
+        print(f"document: {did} / workspace {ws}")
+        print(f"url: https://cad.onshape.com/documents/{did}/w/{ws}")
+        ps = self.ok("onshape_create_part_studio", {"doc": did, "ws": ws, "name": studio})
+        elem = ps["response"]["id"] if "response" in ps else ps.get("id")
+        print(f"part studio: {elem}")
+        return did, ws, elem
+
+    def close(self) -> None:
+        try:
+            if self.p.stdin:
+                self.p.stdin.close()
+        finally:
+            self.p.terminate()

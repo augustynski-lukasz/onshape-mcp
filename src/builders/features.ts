@@ -61,8 +61,9 @@ export function buildExtrude(input: {
   return featureCall("extrude", input.name, parameters);
 }
 
-/** Thicken is posted as a bare BTMFeature-134 — the definition-call envelope is
- *  rejected for this feature type. */
+/** Thicken of a sketch region. Like every other feature it needs the BTFeatureDefinitionCall
+ *  envelope — posting the bare BTMFeature is rejected with "not subtype of
+ *  BTFeatureDefinitionCall", which is how this tool silently added nothing until it was measured. */
 export function buildThicken(input: {
   name: string;
   sketchFeatureId: string;
@@ -72,27 +73,16 @@ export function buildThicken(input: {
   midplane?: boolean;
   opposite?: boolean;
 }): Feature {
-  const expression = input.thicknessVariable ? `#${input.thicknessVariable}` : `${input.thickness} ${unitWord()}`;
-  return {
-    btType: "BTMFeature-134",
-    name: input.name,
-    suppressed: false,
-    namespace: "",
-    featureType: "thicken",
-    parameters: [
-      {
-        btType: "BTMParameterEnum-145",
-        enumName: "NewBodyOperationType",
-        value: input.operationType,
-        parameterId: "operationType",
-      },
-      pSketchRegion("entities", input.sketchFeatureId),
-      { btType: "BTMParameterBoolean-144", value: input.midplane ?? false, parameterId: "midplane" },
-      { btType: "BTMParameterQuantity-147", expression, parameterId: "thickness1" },
-      { btType: "BTMParameterBoolean-144", value: input.opposite ?? false, parameterId: "oppositeDirection" },
-      { btType: "BTMParameterQuantity-147", expression: `0 ${unitWord()}`, parameterId: "thickness2" },
-    ],
-  };
+  return featureCall("thicken", input.name, [
+    pEnum("operationType", "NewBodyOperationType", input.operationType),
+    pSketchRegion("entities", input.sketchFeatureId),
+    pBool("midplane", input.midplane ?? false),
+    input.thicknessVariable
+      ? pQuantity("thickness1", 0, unitWord(), { variable: input.thicknessVariable })
+      : pQuantity("thickness1", input.thickness, unitWord()),
+    pBool("oppositeDirection", input.opposite ?? false),
+    pQuantity("thickness2", 0, unitWord()),
+  ]);
 }
 
 /** Revolve around the sketch's own construction line. */

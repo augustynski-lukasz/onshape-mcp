@@ -3,7 +3,7 @@ import "./support/inch-mode.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap, buildFill, buildBoundarySurface, buildConstructionPlane, buildDeleteBodies, buildIntersectionCurve, buildDraft } from "../src/builders/features.js";
+import { buildExtrude, buildFillet, buildBoolean, buildOffsetPlane, buildSweep, buildHelix, buildSplit, buildWrap, buildFill, buildBoundarySurface, buildConstructionPlane, buildDeleteBodies, buildIntersectionCurve, buildDraft, buildThicken } from "../src/builders/features.js";
 import {
   buildCircleSketch,
   buildRectangleSketch,
@@ -875,4 +875,14 @@ test("draft uses the parameter id the feature spec declares", () => {
   assert.ok(pull, "pullDirection must be present — the spec's id, not oppositeDirection");
   assert.equal(pull.value, false);
   assert.equal(params.find((p) => p.parameterId === "draftFaces")?.queries?.[0]?.deterministicIds?.[0], "JHA");
+});
+
+test("thicken is wrapped in the definition-call envelope", () => {
+  const f = buildThicken({
+    name: "sheet", sketchFeatureId: "SK1", thickness: 2, operationType: "NEW",
+  });
+  assert.equal((f as any).btType, "BTFeatureDefinitionCall-1406");
+  assert.equal((f as any).feature.featureType, "thicken");
+  const t1 = parametersOf(f as any).find((p) => p.parameterId === "thickness1");
+  assert.match(String(t1?.expression), /^2\s+(mm|in)$/);
 });

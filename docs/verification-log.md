@@ -58,3 +58,11 @@ document**, each document created inside the Onshape **Tests** folder, with a re
 64 000 → **70 943 mm³** against a predicted 70 943 outward. Two fixes came out of it: the builder sent
 `oppositeDirection` while the spec declares `pullDirection` (unknown ids are dropped silently), and
 `onshape_create_document` sent `folderId` where the REST body wants `parentId`.
+
+## Tool-by-tool tests — thicken (2026-12-13)
+
+`onshape_thicken`: PASS, but it had never worked. The builder posted a bare `BTMFeature-134` instead
+of the `BTFeatureDefinitionCall-1406` envelope, and the API rejected it with
+"Could not resolve type id 'BTMFeature-134' as a subtype of … BTFeatureDefinitionCall" while the tool
+returned `ok: true` and no `featureId`. Rebuilt on `featureCall`; a 60 × 40 sketch region at 2 mm now
+measures **4 800 mm³**, exactly 60 × 40 × 2.
