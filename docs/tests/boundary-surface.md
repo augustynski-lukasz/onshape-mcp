@@ -87,9 +87,14 @@ So the honest state is: `boundary_surface` has never produced new geometry in an
 | four sketch curves | yes | feature created, no surface |
 | four body edges across two bodies | yes | feature created, no surface |
 
-The next honest test would be a **window in one body** (a plate with a rectangular opening cut through
-it): the four rim edges belong to the same body, and a patch across them is new geometry. That is the
-only remaining variant that has not been tried.
+The next honest test is a **window in one body** (a plate with a rectangular opening cut through it):
+the four rim edges belong to the same body, and a patch across them is new geometry.
+
+That model is built: `41f594a8cd8267485a1038f9` — 60 × 60 × 10 plate, 20 × 20 window cut through,
+`boundary_surface` over the four top rim edges (`JLd`, `JLV`, `JLR`, `JLZ`). The feature is accepted;
+the area check is **pending** because the `featurescript` endpoint answers 429 (retry-after ~75 900 s)
+while writes still go through. Open the document and look at the window: a surface closing it means the
+tool works for a same-body opening; an empty window means it only ever produces coincident patches.
 
 ## Limitation of this test (found in review)
 
