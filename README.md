@@ -295,12 +295,26 @@ These come from Onshape, not from this server:
   you had a hundred a day — a `429` was retried by the server under the hood and
   looked like a hang. Note that 4xx responses do not consume the annual quota.
 
-## Receipts
+## Receipts, specs and verification
 
-`receipts/` holds short, verified procedures for specific jobs — how to build a profile out of
-curves, a hub with flat mounting faces, a multi-section loft, a second blade by pattern, and how
-to tell a rejected payload from an exhausted rate limit. Each one ends with the numbers from a
-real run, so a recipe without a measurement is not accepted there.
+Three directories carry what the code learned:
+
+- **[`receipts/`](receipts/)** — procedures for specific jobs, written for an agent to execute:
+  sketch encodings, fillet radii that stay editable, pinning a sketch against the origin, lofts with
+  guide curves and end conditions, sweep twist, helix springs, enclosures, splitting bodies, reading
+  feature parameters, diagnosing silent no-ops. Each is English, imperative, and ends with a
+  **reference run**: volumes in mm³, body counts, bounding boxes. A recipe without a measurement is
+  not accepted, and the ones that are still unproven say so at the top.
+- **[`specs/`](specs/)** — one parameter table per native Part Studio feature (97 of them), generated
+  from the API: `parameterId`, type, `enumName`, default, allowed values, and whether the parameter is
+  conditional. Read the table before hand-writing a payload.
+- **[`docs/recipe-candidates.md`](docs/recipe-candidates.md)** — researched techniques that are not
+  yet recipes: variable-section sweeps, airfoil generators, construction-plane tricks, model
+  organisation with Variable Studios.
+
+`scripts/verify-tools.py` runs one verification pass over the tools that have payload tests but no
+measured run: it builds the smallest model that exercises each tool and reports PASS/FAIL from the
+measurement, not from the returned status.
 
 Start at [`receipts/README.md`](receipts/README.md); the format is in
 [`receipts/_TEMPLATE.md`](receipts/_TEMPLATE.md).
@@ -333,3 +347,12 @@ MIT. Portions derived from [`onshape-cli`](https://github.com/am-will/onshape-cl
 
 Not affiliated with, endorsed by, or supported by Onshape or PTC. "Onshape" is a
 trademark of PTC Inc.
+
+## Support
+
+If this fork saved you an afternoon, you can buy me a coffee — it buys the API calls that keep the
+receipts and specs honest.
+
+<a href="https://buymeacoffee.com/augustynskh"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+
+<https://buymeacoffee.com/augustynskh>
