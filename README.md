@@ -314,7 +314,9 @@ Three directories carry what the code learned:
 
 `scripts/verify-tools.py` runs one verification pass over the tools that have payload tests but no
 measured run: it builds the smallest model that exercises each tool and reports PASS/FAIL from the
-measurement, not from the returned status.
+measurement, not from the returned status. The latest run is in
+[`docs/verification-report.md`](docs/verification-report.md) — 4 of 7 checks pass, and the three
+failures are documented with what has already been ruled out.
 
 Start at [`receipts/README.md`](receipts/README.md); the format is in
 [`receipts/_TEMPLATE.md`](receipts/_TEMPLATE.md).

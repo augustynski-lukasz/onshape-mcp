@@ -8,8 +8,10 @@ depends_on: ref-feature-payload-skeletons
 
 ## Status
 
-Verified: making a 3D curve, measuring its length, and placing a plane on it.
-**Not** verified: sweeping a profile along that curve — the sweep was accepted and produced no body
+Verified (2026-12-13, `docs/verification-report.md`): making a 3D curve (length 49.44 mm measured),
+placing a plane on it, and deleting bodies. A construction plane accepts **either** a plain id list or
+a `qCreatedBy` query.
+**Not** verified: sweeping a profile along that curve — the sweep is accepted and produces no body
 (see "Open gap"). Everything else here is measured.
 
 ## When to use / not to use
@@ -62,6 +64,13 @@ building on it.
 {"feature_type": "cPlane", "name": "pl-cp",
  "values": {"cplaneType": "CURVE_POINT",
             "entities": {"query": "query = qCreatedBy(id + \"<curveFeatureId>\", EntityType.EDGE);"}}}
+```
+
+The same plane can be made through the dedicated tool, with either form of selection:
+
+```json
+{"type": "curve_point", "entities": ["<curveFeatureId>"]}                    // ids
+{"type": "curve_point", "entity_query": "query = qCreatedBy(id + \"<fid>\", EntityType.EDGE);"}  // query
 ```
 
 A sketch created on that plane (`plane_feature: "<cPlaneFeatureId>"`) lands at the curve start.

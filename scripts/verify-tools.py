@@ -21,7 +21,12 @@ import subprocess
 import sys
 import time
 
-RUN = os.environ.get("ONSHAPE_MCP_RUN", os.path.join(os.path.dirname(__file__), "..", "run.sh"))
+RUN = os.environ.get("ONSHAPE_MCP_RUN") or os.path.join(os.path.dirname(__file__), "..", "run.sh")
+if not (os.path.exists(RUN) or os.sep not in RUN):
+    sys.exit(
+        f"server launcher not found at {RUN}; set ONSHAPE_MCP_RUN to the run.sh (or binary) that starts "
+        "the stdio server, e.g. ONSHAPE_MCP_RUN=/opt/onshape-mcp/run.sh"
+    )
 
 
 class Mcp:
@@ -86,15 +91,28 @@ class Checker:
         self.results: list[tuple[str, str, str]] = []
 
     # -- helpers ---------------------------------------------------------
+    NO_VALIDATE = {"onshape_create_part_studio", "onshape_measure", "onshape_get_body_details",
+                   "onshape_eval_featurescript", "onshape_get_parts"}
+
+    def do(self, name: str, args: dict) -> dict:
+        """Call a tool, skip the server's post-write validation (it costs a /features read and is a
+        separate rate-limit bucket), and turn an error into an exception carrying its message."""
+        if name not in self.NO_VALIDATE:
+            args = {**args, "validate": False}
+        error, payload = self.mcp.call(name, args)
+        if error:
+            raise RuntimeError(str(payload.get("error") or payload)[:160])
+        return payload
+
     def studio(self, name: str) -> str:
-        _, out = self.mcp.call("onshape_create_part_studio", {"doc": self.doc, "ws": self.ws, "name": name})
+        out = self.do("onshape_create_part_studio", {"doc": self.doc, "ws": self.ws, "name": name})
         return out["result"]["id"]
 
     def measure(self, elem: str) -> dict:
-        return self.mcp.call("onshape_measure", {"doc": self.doc, "ws": self.ws, "elem": elem})[1].get("result", {})
+        return self.do("onshape_measure", {"doc": self.doc, "ws": self.ws, "elem": elem}).get("result", {})
 
     def bodies(self, elem: str) -> list[dict]:
-        return unwrap(self.mcp.call("onshape_get_body_details", {"doc": self.doc, "ws": self.ws, "elem": elem})[1]).get("bodies", [])
+        return unwrap(self.do("onshape_get_body_details", {"doc": self.doc, "ws": self.ws, "elem": elem})).get("bodies", [])
 
     def record(self, tool: str, ok: bool, detail: str) -> None:
         self.results.append((tool, "PASS" if ok else "FAIL", detail))
@@ -102,15 +120,15 @@ class Checker:
     # -- checks ----------------------------------------------------------
     def check_split(self) -> None:
         elem = self.studio("verify split")
-        _, sketch = self.mcp.call("onshape_sketch_rectangle", {
+        sketch = self.do("onshape_sketch_rectangle", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
             "corner1": [-50, -25], "corner2": [50, 25], "name": "box"})
-        self.mcp.call("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        self.do("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                           "sketch": sketch["result"]["featureId"], "depth": 40, "op": "NEW"})
         bodies = self.bodies(elem)
-        _, plane = self.mcp.call("onshape_offset_plane", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        plane = self.do("onshape_offset_plane", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                                           "base_plane": "Right", "offset": 0, "name": "mid"})
-        self.mcp.call("onshape_split", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        self.do("onshape_split", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                         "targets": [bodies[0]["id"]],
                                         "tool_feature": plane["result"]["featureId"], "name": "half"})
         after = self.measure(elem)
@@ -119,13 +137,13 @@ class Checker:
 
     def check_delete_bodies(self) -> None:
         elem = self.studio("verify delete bodies")
-        _, sketch = self.mcp.call("onshape_sketch_rectangle", {
+        sketch = self.do("onshape_sketch_rectangle", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
             "corner1": [0, 0], "corner2": [40, 40], "name": "box"})
-        self.mcp.call("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        self.do("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                           "sketch": sketch["result"]["featureId"], "depth": 10, "op": "NEW"})
         bodies = self.bodies(elem)
-        self.mcp.call("onshape_delete_bodies", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        self.do("onshape_delete_bodies", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                                 "body_ids": [bodies[0]["id"]], "name": "drop"})
         after = self.measure(elem)
         self.record("onshape_delete_bodies", after.get("bodies") == 0,
@@ -134,39 +152,40 @@ class Checker:
     def check_intersection_and_sweep(self) -> None:
         elem = self.studio("verify 3d sweep")
         for plane, radius in (("Front", 20), ("Right", 15)):
-            _, sketch = self.mcp.call("onshape_sketch_circle", {
+            sketch = self.do("onshape_sketch_circle", {
                 "doc": self.doc, "ws": self.ws, "elem": elem, "plane": plane,
                 "center": [0, 0], "radius": radius, "name": f"c{radius}"})
-            self.mcp.call("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
+            self.do("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                               "sketch": sketch["result"]["featureId"], "depth": 100, "op": "NEW"})
         cylinders = [f["id"] for b in self.bodies(elem) for f in b.get("faces", [])
                      if "Cylinder" in (f.get("surface") or {}).get("btType", "")]
         if len(cylinders) < 2:
             self.record("onshape_intersection_curve", False, "could not find two cylindrical faces")
             return
-        _, curve = self.mcp.call("onshape_intersection_curve", {
+        curve = self.do("onshape_intersection_curve", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "group1": [cylinders[0]],
             "group2": [cylinders[1]], "name": "isect"})
         curve_id = curve.get("result", {}).get("featureId")
-        length = self.mcp.call("onshape_eval_featurescript", {
+        length = self.do("onshape_eval_featurescript", {
             "doc": self.doc, "ws": self.ws, "elem": elem,
             "script": 'function(context is Context, queries) { return evLength(context, '
                       '{"entities" : qCreatedBy(makeId("' + str(curve_id) + '"), EntityType.EDGE)}); }'})
-        ok_curve = not length[0] and bool(length[1].get("result"))
-        self.record("onshape_intersection_curve", ok_curve, f"length={length[1].get('result', {}).get('value')}")
+        curve_length = length.get("result", {}).get("value")
+        self.record("onshape_intersection_curve", bool(curve_length), f"length={curve_length}")
 
-        _, plane = self.mcp.call("onshape_construction_plane", {
+        plane = self.do("onshape_construction_plane", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "type": "curve_point",
-            "entities": [curve_id], "name": "pl-cp"})
+            "entity_query": f'query = qCreatedBy(id + "{curve_id}", EntityType.EDGE);',
+            "name": "pl-cp"})
         plane_id = plane.get("result", {}).get("featureId")
         self.record("onshape_construction_plane", bool(plane_id), f"featureId={plane_id}")
         if not plane_id:
             return
-        _, wire = self.mcp.call("onshape_sketch_circle", {
+        wire = self.do("onshape_sketch_circle", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
             "plane_feature": plane_id, "center": [0, 0], "radius": 3, "name": "wire"})
         before = self.measure(elem).get("bodies", 0)
-        self.mcp.call("onshape_sweep", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        self.do("onshape_sweep", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                         "profile": wire["result"]["featureId"],
                                         "path_feature": curve_id, "name": "pipe"})
         after = self.measure(elem).get("bodies", 0)
@@ -174,15 +193,15 @@ class Checker:
 
     def check_wrap(self) -> None:
         elem = self.studio("verify wrap")
-        _, sketch = self.mcp.call("onshape_sketch_circle", {
+        sketch = self.do("onshape_sketch_circle", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
             "center": [0, 0], "radius": 30, "name": "cyl"})
-        self.mcp.call("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        self.do("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                           "sketch": sketch["result"]["featureId"], "depth": 100, "op": "NEW"})
-        _, pad = self.mcp.call("onshape_sketch_rectangle", {
+        pad = self.do("onshape_sketch_rectangle", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
             "corner1": [30, -5], "corner2": [40, 5], "name": "pad"})
-        self.mcp.call("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        self.do("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                           "sketch": pad["result"]["featureId"], "depth": 10, "op": "NEW"})
         bodies = self.bodies(elem)
         dest = [f["id"] for b in bodies for f in b.get("faces", [])
@@ -194,7 +213,7 @@ class Checker:
             self.record("onshape_wrap", False, "could not find source/destination faces")
             return
         before = self.measure(elem).get("volume", 0)
-        self.mcp.call("onshape_wrap", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        self.do("onshape_wrap", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                        "source": [source[0]], "destination": [dest[0]],
                                        "op": "REMOVE", "thickness": 2, "name": "emboss"})
         after = self.measure(elem).get("volume", 0)
@@ -202,17 +221,17 @@ class Checker:
 
     def check_rib(self) -> None:
         elem = self.studio("verify rib")
-        _, sketch = self.mcp.call("onshape_sketch_rectangle", {
+        sketch = self.do("onshape_sketch_rectangle", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
             "corner1": [-50, -25], "corner2": [50, 25], "name": "box"})
-        self.mcp.call("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
+        self.do("onshape_extrude", {"doc": self.doc, "ws": self.ws, "elem": elem,
                                           "sketch": sketch["result"]["featureId"], "depth": 40, "op": "NEW"})
         bodies = self.bodies(elem)
-        _, line = self.mcp.call("onshape_sketch_line", {
+        line = self.do("onshape_sketch_line", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "plane": "Front",
             "start": [0, 25], "end": [0, 60], "name": "fin"})
         before = self.measure(elem).get("volume", 0)
-        self.mcp.call("onshape_add_spec_feature", {
+        self.do("onshape_add_spec_feature", {
             "doc": self.doc, "ws": self.ws, "elem": elem, "feature_type": "rib", "name": "rib",
             "values": {"profiles": {"query": 'query = qCreatedBy(id + "' + line["result"]["featureId"] + '", EntityType.EDGE);'},
                        "parts": [bodies[0]["id"]], "thickness": 10, "oppositeDirection": True}})
@@ -233,6 +252,10 @@ class Checker:
             try:
                 fn()
             except Exception as error:  # a broken check must not stop the pass
+                if os.environ.get("ONSHAPE_VERIFY_DEBUG"):
+                    import traceback
+
+                    traceback.print_exc()
                 self.record(name, False, f"exception: {error}")
 
         width = max(len(name) for name, _, _ in self.results) if self.results else 10
