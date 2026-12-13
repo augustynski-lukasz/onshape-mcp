@@ -779,10 +779,12 @@ test("a fill pairs every edge group with its own continuity", () => {
   const edges = body.parameters.find((p: Record<string, any>) => p.parameterId === "edges");
   assert.equal(edges.items.length, 2);
   const first = edges.items[0].parameters;
-  assert.deepEqual(first.map((p: Record<string, any>) => p.parameterId), ["entities", "continuity"]);
-  assert.equal(first[1].enumName, "GeometricContinuity");
-  assert.equal(first[1].value, "G0");
-  assert.equal(edges.items[1].parameters[1].value, "G1");
+  // every fill item carries continuity, adjacentFaces and entities — omitting adjacentFaces is
+  // rejected by the API as "does not match its feature spec"
+  assert.deepEqual(first.map((p: Record<string, any>) => p.parameterId), ["continuity", "adjacentFaces", "entities"]);
+  assert.equal(first[0].enumName, "GeometricContinuity");
+  assert.equal(first[0].value, "G0");
+  assert.equal(edges.items[1].parameters[0].value, "G1");
 });
 
 test("a boundary surface writes both profile arrays with their conditions", () => {
@@ -885,4 +887,17 @@ test("thicken is wrapped in the definition-call envelope", () => {
   assert.equal((f as any).feature.featureType, "thicken");
   const t1 = parametersOf(f as any).find((p) => p.parameterId === "thickness1");
   assert.match(String(t1?.expression), /^2\s+(mm|in)$/);
+});
+
+test("fill sends the full parameter list and three-parameter edge items", () => {
+  const f = buildFill({ edgeGroups: [{ ids: ["JLA", "JLB"], continuity: "G0" }] });
+  const params = parametersOf(f as any);
+  const ids = params.map((p) => p.parameterId);
+  for (const id of ["preselectedEntities", "surfaceOperationType", "edges", "addGuides", "guideEntities",
+    "constraintMode", "sampleSize", "showIsocurves", "curveCount", "defaultSurfaceScope", "booleanSurfaceScope"]) {
+    assert.ok(ids.includes(id), `fill must send ${id}`);
+  }
+  const item = params.find((p) => p.parameterId === "edges")?.items?.[0];
+  const itemIds = (item?.parameters ?? []).map((p: any) => p.parameterId);
+  assert.deepEqual(itemIds, ["continuity", "adjacentFaces", "entities"]);
 });

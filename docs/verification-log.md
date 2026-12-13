@@ -83,3 +83,21 @@ measures **4 800 mm³**, exactly 60 × 40 × 2.
 `bodydetails` does return the twelve edges under `edges[].geometry.startPoint/endPoint`, so an edge
 can be picked by geometry without FeatureScript; the attempt to filter edges with `evEdgeCurve`
 through `eval_featurescript` failed on the function signature and was dropped.
+
+## Tool-by-tool tests — fill (2026-12-13)
+
+`onshape_fill`: PASS, but it had never run either. Three layered fixes:
+
+1. a fill **item** needs three parameters — `continuity`, `adjacentFaces`, `entities`; omitting
+   `adjacentFaces` answered "Parameter edges in feature … does not match its feature spec";
+2. the feature validates its **whole parameter list** (eleven parameters, including `sampleSize` and
+   `curveCount` as integers) — a partial payload is rejected parameter by parameter;
+3. `defaultSurfaceScope` now maps to a `merge` argument (default false).
+
+Measurement: 60 × 60 × 10 plate with a 20 × 20 hole; the fill makes **one sheet body of 400 mm²**,
+exactly the hole.
+
+**Surfaces are invisible to the ordinary tools.** `onshape_get_body_details` and `onshape_measure`
+report solids only — after a successful fill both said "1 body, 32 000 mm³, no change". The patch had
+to be counted with `qBodyType(qCreatedBy(makeId(fid), EntityType.BODY), BodyType.SHEET)` and `evArea`.
+`qAllModifiableSolidBodies()` also skips sheets; `qEverything(EntityType.BODY)` sees them.

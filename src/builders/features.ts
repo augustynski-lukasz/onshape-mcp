@@ -435,50 +435,48 @@ export function buildWrap(input: {
  *  own `continuity` enum (`GeometricContinuity`, G0/G1/G2). */
 export function buildFill(input: {
   name?: string;
-  edgeGroups: Array<{ ids: string[]; continuity?: "G0" | "G1" | "G2" }>;
+  edgeGroups: Array<{ ids: string[]; continuity?: "G0" | "G1" | "G2"; adjacentFaces?: string[] }>;
   operationType?: "NEW" | "ADD";
   constraintMode?: "PRECISE" | "SAMPLED";
   guideIds?: string[];
   showIsocurves?: boolean;
+  merge?: boolean;
 }): Feature {
   if (!input.edgeGroups.length) throw new Error("Fill needs at least one group of boundary edges.");
+  // A fill item carries THREE parameters — continuity, adjacentFaces and entities. Omitting
+  // adjacentFaces is rejected with "Parameter edges in feature … does not match its feature spec".
   const items = input.edgeGroups.map((group) => ({
     btType: "BTMArrayParameterItem-1843",
     parameters: [
-      { btType: "BTMParameterQueryList-148", parameterId: "entities", parameterName: "", queries: [{ btType: "BTMIndividualQuery-138", deterministicIds: group.ids }] },
       pEnum("continuity", "GeometricContinuity", group.continuity ?? "G0"),
+      pQuery("adjacentFaces", { deterministicIds: group.adjacentFaces ?? [] }),
+      { btType: "BTMParameterQueryList-148", parameterId: "entities", parameterName: "", queries: [{ btType: "BTMIndividualQuery-138", deterministicIds: group.ids }] },
     ],
   }));
-  const params: Feature[] = [
+  // The feature validates its FULL parameter list: a call that omits the trailing conditional
+  // parameters is rejected one by one ("Parameter sampleSize … does not match its feature spec").
+  return featureCall("fill", input.name ?? "Fill", [
     pQuery("preselectedEntities", { deterministicIds: [] }),
     pEnum("surfaceOperationType", "NewSurfaceOperationType", input.operationType ?? "NEW"),
     { btType: "BTMParameterArray-2025", parameterId: "edges", parameterName: "", items },
     pBool("addGuides", Boolean(input.guideIds?.length)),
-  ];
-  if (input.guideIds?.length) {
-    params.push(pQuery("guideEntities", { deterministicIds: input.guideIds }));
-  }
-  params.push(
+    pQuery("guideEntities", { deterministicIds: input.guideIds ?? [] }),
     pEnum("constraintMode", "FillConstraintMode", input.constraintMode ?? "PRECISE"),
-    pQuantity("sampleSize", 0, "", {}),
+    pQuantity("sampleSize", 5, "", { isInteger: true }),
     pBool("showIsocurves", input.showIsocurves ?? false),
-    pQuantity("curveCount", 0, "", {}),
-    pBool("defaultSurfaceScope", true),
-  );
-  return featureCall("fill", input.name ?? "Fill", params);
+    pQuantity("curveCount", 10, "", { isInteger: true }),
+    pBool("defaultSurfaceScope", input.merge ?? false),
+    pQuery("booleanSurfaceScope", { deterministicIds: [] }),
+  ]);
 }
 
-/** Boundary surface: one high-quality surface fitted to a four-sided boundary.
- *
- *  Both arrays are `BTMParameterArray` of `BTMArrayParameterItem-1843` items whose parameters are
- *  `uProfileEntities` / `uCondition` / `uMagnitude` / `uReference` (and the `v` equivalents) — read
- *  from a working public document. Each condition enum is `BSurfEndDerivativeType`. */
 export function buildBoundarySurface(input: {
   name?: string;
   uProfiles: Array<{ ids: string[]; condition?: "NONE" | "NORMAL_TO_PROFILE" | "TANGENT_TO_PROFILE" | "MATCH_TANGENT" | "MATCH_CURVATURE"; magnitude?: number; referenceIds?: string[] }>;
   vProfiles: Array<{ ids: string[]; condition?: "NONE" | "NORMAL_TO_PROFILE" | "TANGENT_TO_PROFILE" | "MATCH_TANGENT" | "MATCH_CURVATURE"; magnitude?: number; referenceIds?: string[] }>;
   operationType?: "NEW" | "ADD";
   showIsocurves?: boolean;
+  merge?: boolean;
 }): Feature {
   if (!input.uProfiles.length || !input.vProfiles.length) {
     throw new Error("Boundary surface needs at least one U and one V profile.");
@@ -507,7 +505,7 @@ export function buildBoundarySurface(input: {
     { btType: "BTMParameterArray-2025", parameterId: "vProfilesArray", parameterName: "", items: items("v", input.vProfiles) },
     pBool("showIsocurves", input.showIsocurves ?? false),
     pQuantity("curveCount", 0, "", {}),
-    pBool("defaultSurfaceScope", true),
+    pBool("defaultSurfaceScope", input.merge ?? false),
   ]);
 }
 

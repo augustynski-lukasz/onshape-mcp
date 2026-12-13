@@ -428,6 +428,7 @@ export const featureTools: ToolDef[] = [
         .min(1)
         .describe("Boundary edge groups."),
       op: z.enum(["new", "add"]).optional().describe("New surface or add to an existing one."),
+      merge: z.boolean().optional().describe("Merge the patch into the solid bodies it touches (default false: a separate surface body)."),
       constraint_mode: z.enum(["precise", "sampled"]).optional().describe("How the surface is fitted."),
       guides: z.array(z.string().min(1)).optional().describe("Guide edge ids."),
     },
@@ -439,6 +440,7 @@ export const featureTools: ToolDef[] = [
           operationType: args.op ? (args.op.toUpperCase() as "NEW" | "ADD") : undefined,
           constraintMode: args.constraint_mode ? (args.constraint_mode.toUpperCase() as "PRECISE" | "SAMPLED") : undefined,
           guideIds: args.guides,
+          merge: args.merge,
         }),
       ),
   },
